@@ -364,13 +364,20 @@ export function createWrist(scene, rimUniform, { side = 'left' } = {}) {
   const _N = new THREE.Vector3(), _U = new THREE.Vector3(), _R = new THREE.Vector3(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
   const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);   // ring axes -> display axes
   const alpha = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+  // The frame comes from the back of the hand and the way the fingers point, nothing else. (Build 7 first took the
+  // across-direction from the thumb, and a real left hand reads the thumb the mirror way from the preview's stand-in arm:
+  // on the owner's left wrist the display ran out over the hand, upside down. Owner, 2026-12-02 12:03.)
+  const _E = new THREE.Vector3();
   function frameOf(h) {
     _N.copy(h.back).normalize();
-    _U.copy(h.thumb).addScaledVector(_N, -h.thumb.dot(_N));
-    if (_U.lengthSq() < 1e-6) _U.crossVectors(_N, h.toward).multiplyScalar(ringRight ? 1 : -1);
-    _U.normalize(); _R.crossVectors(_U, _N).normalize();
-    _p.copy(h.wrist).addScaledVector(_R, sgn * BRACER.back);      // toward the elbow
+    _E.copy(h.toward).addScaledVector(_N, -h.toward.dot(_N)).negate();   // toward the elbow, along the back of the forearm
+    if (_E.lengthSq() < 1e-6) return false;                       // the hand seen edge on: keep the last frame
+    _E.normalize();
+    _R.copy(_E).multiplyScalar(sgn);                              // as you read: on the left arm toward the hand, on the right toward the elbow
+    _U.crossVectors(_N, _R).normalize();                          // up as you read: away from you when you look at it like a watch
+    _p.copy(h.wrist).addScaledVector(_E, BRACER.back);           // the ring sits a little toward the elbow from the wrist joint
     _q.setFromRotationMatrix(_m.makeBasis(_U, _N, _R));
+    return true;
   }
   const _d = new THREE.Vector3();
   function follow(dt) {
