@@ -1,9 +1,10 @@
-// Aevren Orb, build 3. The orb in your room, free to change shape, with the hive's units and the colony's own creatures around it.
+// Aevren Orb, build 4. The orb roams your room, knows its furniture and screens, and real hands and bodies hide what is behind them.
 // On a desktop it runs as a preview where the pointer stands in for a hand.
 import * as THREE from 'three';
-import { createOrb } from './src/orb.js?v=3';
-import { createBehaviour, newHand } from './src/behaviour.js?v=3';
-import { createHive } from './src/hive.js?v=3';
+import { createOrb } from './src/orb.js?v=4';
+import { createBehaviour, newHand } from './src/behaviour.js?v=4';
+import { createHive } from './src/hive.js?v=4';
+import { createRoom } from './src/room.js?v=4';
 
 const statusEl = document.getElementById('status');
 const enterBtn = document.getElementById('enter');
@@ -27,10 +28,24 @@ scene.add(mesh);
 const orb = createBehaviour(uniforms);
 const hands = [newHand(), newHand()];
 const hive = createHive(scene);
+const room = createRoom();
+// A thin frame drawn on each real screen the headset knows about: it glows while Aevren is at that screen.
+const screenFrames = new THREE.Group(); scene.add(screenFrames);
+let framedStamp = null;
+function frameScreens() {
+  if (framedStamp === room.stamp) return; framedStamp = room.stamp;
+  while (screenFrames.children.length) { const c = screenFrames.children.pop(); c.geometry.dispose(); c.material.dispose(); }
+  for (const sc of room.screens) {
+    const up = new THREE.Vector3(0, 1, 0), pts = [];
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pts.push(sc.center.clone().addScaledVector(sc.right, a * sc.w / 2).addScaledVector(up, b * sc.h / 2));
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4dffc3, transparent: true, opacity: 0 }));
+    line.userData.screen = sc; screenFrames.add(line);
+  }
+}
+const PREVIEW_ROAM = new URLSearchParams(location.search).has('roam');
 const PREVIEW_FLOOR = 0.93;                     // in the preview the floor is raised so the units sit under the orb in view
-hive.floorY = PREVIEW_FLOOR; hive.center.set(0, 0, -0.75);
-for (const bot of hive.bots) bot.pos.z -= 0.75;
-window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive;   // so a console, or a later Aevren link, can drive them
+room.setPreview(PREVIEW_FLOOR); hive.floorY = PREVIEW_FLOOR; hive.settle(room, 0, -0.75);
+window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room;   // so a console, or a later Aevren link, can drive them
 
 // ---------- preview: the pointer is a fingertip on a plane through the orb
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.7),
@@ -50,7 +65,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => pointer(e, true));
 window.addEventListener('pointerup', (e) => pointer(e, false));
 for (const b of document.querySelectorAll('[data-state]')) b.addEventListener('click', () => orb.setState(b.dataset.state));
 document.querySelector('[data-mood]').addEventListener('click', () => orb.nextMood());
-import('./src/orb.js?v=3').then(({ FORMS }) => {
+import('./src/orb.js?v=4').then(({ FORMS }) => {
   const names = Object.keys(FORMS);
   document.querySelector('[data-form="next"]').addEventListener('click', () => orb.setForm(names[(names.indexOf(orb.form) + 1) % names.length]));
   document.querySelector('[data-form="free"]').addEventListener('click', () => orb.setForm('free'));
@@ -88,12 +103,16 @@ async function enterXR() {
   enterBtn.disabled = true;
   try {
     const session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'],
+      requiredFeatures: ['local-floor'],
+      optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection', 'anchors', 'depth-sensing'],
+      // The headset's own depth camera: with it, your hands, your body and the furniture hide what is behind them.
+      depthSensing: { usagePreference: ['gpu-optimized'], dataFormatPreference: ['unsigned-short', 'float32', 'luminance-alpha'] },
     });
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
     scene.background = null; uiEl.style.display = 'none'; placed = false;
     hive.floorY = 0;                                                    // the real floor
+    room.known = false; room.outline = null; room.obstacles = []; room.screens = []; room.stamp = ''; room.firstSeen = 0; room.asked = false;
     for (const h of hands) h.seen = false;
     session.addEventListener('end', () => { scene.background = PREVIEW_BG; uiEl.style.display = ''; enterBtn.disabled = false; });
   } catch (err) {
@@ -121,11 +140,10 @@ renderer.setAnimationLoop((_t, frame) => {
       const m = pose.transform.matrix;
       _eye.set(m[12], m[13], m[14]); _fwd.set(-m[8], -m[9], -m[10]);
       orb.placeInFrontOf(_eye, _fwd); placed = true;
-      // The units start on the floor around the spot under the orb.
-      const shiftX = orb.home.x - hive.center.x, shiftZ = orb.home.z - 0.25 - hive.center.z;
-      hive.center.x += shiftX; hive.center.z += shiftZ;
-      for (const bot of hive.bots) { bot.pos.x += shiftX; bot.pos.z += shiftZ; }
+      hive.settle(room, orb.home.x, orb.home.z - 0.25);                 // the units start on free floor under the orb
     }
+    room.sync(frame, space, frame.session, orb.time);
+    if (pose) { const m = pose.transform.matrix; _fwd.set(-m[8], -m[9], -m[10]); }
     // Until Aevren is wired in, both hands pinched at once steps through its states so they can be seen.
     if (hands[0].seen && hands[1].seen && hands[0].pinch && hands[1].pinch && orb.time - demoAt > 1.2) {
       demoAt = orb.time;
@@ -134,8 +152,15 @@ renderer.setAnimationLoop((_t, frame) => {
   }
   if (!renderer.xr.isPresenting) _eye.copy(camera.position);
   else if (frame) { const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (pose) _eye.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z); }
-  hive.update(hands, orb.pos, _eye, dt, (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).quaternion);                                // first, so a hand carrying a creature is known to be busy
-  orb.update(hands, dt);
+  hive.update(hands, orb.pos, _eye, dt, (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).quaternion, room);   // first, so a hand carrying a creature is known to be busy
+  if (!renderer.xr.isPresenting) camera.getWorldDirection(_fwd);
+  orb.update(hands, dt, room, renderer.xr.isPresenting || PREVIEW_ROAM ? _eye : null, _fwd);   // in the flat preview it stays put so the pointer can reach it (add ?roam to let it wander)
+  frameScreens();
+  for (const line of screenFrames.children) {
+    const here = orb.place === 'screen' && orb.visiting === line.userData.screen && orb.arrived;
+    line.material.opacity += ((here ? 0.55 + 0.35 * Math.sin(orb.time * 3) : 0.07) - line.material.opacity) * Math.min(1, dt * 4);
+    line.material.color.copy(uniforms.uRim.value);
+  }
   mesh.position.copy(orb.pos);
   renderer.render(scene, camera);
 });

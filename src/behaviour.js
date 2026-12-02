@@ -1,7 +1,7 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
 import * as THREE from 'three';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=3';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=4';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it
@@ -47,15 +47,59 @@ export function createBehaviour(uniforms) {
   B.setForm = (name) => { if (name === 'free') { B.free = true; B.nextShift = B.time; } else if (FORMS[name]) { B.form = name; B.free = false; } };
   B.setMood = (name) => { if (MOODS[name]) B.mood = name; };
   B.nextMood = () => { const k = Object.keys(MOODS); B.mood = k[(k.indexOf(B.mood) + 1) % k.length]; };
+  // ---- roaming: it is not pinned to one spot. It visits the screens and the furniture, and comes back to you.
+  B.place = 'you'; B.placeUntil = 14; B.visiting = null;                // where it is heading, and for how long
+  const _eyeFwd = new THREE.Vector3(0, 0, -1), _dest = new THREE.Vector3(), _step = new THREE.Vector3();
+  function destination(room, eye) {
+    if (B.place === 'screen' && B.visiting) {
+      const sc = B.visiting, side = _a.subVectors(eye, sc.center).dot(sc.normal) >= 0 ? 1 : -1;   // the side of the screen you are on
+      return _dest.copy(sc.center).addScaledVector(sc.normal, side * 0.32);
+    }
+    if (B.place === 'perch' && B.visiting) { const o = B.visiting; return _dest.set((o.minX + o.maxX) / 2, o.top + 0.28, (o.minZ + o.maxZ) / 2); }
+    return _dest.copy(eye).addScaledVector(_eyeFwd, 0.65).setY(eye.y - 0.28);                      // by you
+  }
+  function choosePlace(room) {
+    const screens = room && room.known ? room.screens : [], seats = room && room.known ? room.perches() : [];
+    const roll = Math.random();
+    if (B.place === 'you' && screens.length && roll < 0.5) { B.place = 'screen'; B.visiting = screens[Math.floor(Math.random() * screens.length)]; B.placeUntil = B.time + 14 + Math.random() * 14; }
+    else if (B.place === 'you' && seats.length && roll < 0.8) { B.place = 'perch'; B.visiting = seats[Math.floor(Math.random() * seats.length)]; B.placeUntil = B.time + 12 + Math.random() * 12; }
+    else { B.place = 'you'; B.visiting = null; B.placeUntil = B.time + 16 + Math.random() * 20; }
+  }
+  B.goTo = (place, thing) => { B.place = place; B.visiting = thing || null; B.placeUntil = B.time + 30; };   // for Aevren, later
+
   B.placeInFrontOf = (eye, forward) => {
     B.home.copy(eye).addScaledVector(_a.copy(forward).setY(0).normalize(), 0.65); B.home.y = eye.y - 0.28;
     B.pos.copy(B.home); B.vel.set(0, 0, 0);
   };
 
   // hands: array of up to two hand records (see newHand). dt in seconds.
-  B.update = (hands, dt) => {
+  B.update = (hands, dt, room, eye, forward) => {
     dt = Math.min(dt, 0.05); B.time += dt;
     const k = (rate) => 1 - Math.exp(-rate * dt);
+
+    // --- where it lives right now: it glides there, over the furniture, and never leaves the room
+    if (eye) {
+      if (forward) _eyeFwd.copy(forward).setY(0).normalize();
+      const busy = B.state !== 'idle';                                   // listening, thinking or speaking: it stays with you
+      let beckon = null;                                                 // an open palm held up, anywhere in reach: it comes to it
+      for (const h of hands) if (h.seen && h.normal.y > 0.72 && h.palm.distanceTo(eye) < 0.8) beckon = h;
+      if (busy || beckon) { B.place = 'you'; B.visiting = null; B.placeUntil = Math.max(B.placeUntil, B.time + 8); }
+      else if (B.time > B.placeUntil && !B.resting && !B.held) choosePlace(room);
+      const dest = beckon ? _dest.copy(beckon.palm).addScaledVector(beckon.normal, 0.16) : destination(room, eye);
+      if (room && room.known) {
+        if (room.outline && !room.inside(dest.x, dest.z, 0.2)) { const spot = room.nearestFree(dest.x, dest.z, 0.25); dest.x = spot.x; dest.z = spot.z; }
+        dest.y = Math.min(Math.max(dest.y, room.floorY + 0.25), room.ceilingY - 0.3);
+      }
+      _step.subVectors(dest, B.home); const far = _step.length();
+      // On a long trip it rises to clear whatever is underneath, and comes down at the end.
+      if (room && room.known && far > 0.25) {
+        const need = room.heightOver(B.home.x, B.home.z, 0.25) + 0.3;
+        if (B.home.y < need) _step.y = Math.max(_step.y, (need - B.home.y) * 3);
+      }
+      const speed = beckon ? 1.1 : busy ? 0.9 : 0.45;                    // metres a second: unhurried when wandering
+      if (far > 1e-4) B.home.addScaledVector(_step.normalize(), Math.min(far, speed * dt));
+      B.arrived = far < 0.08;
+    }
 
     // --- where the body wants to be
     _target.copy(B.home);
@@ -96,7 +140,7 @@ export function createBehaviour(uniforms) {
 
     // --- shape: its own choice unless it was given one; sitting in a hand it pools
     if (B.free && B.time >= B.nextShift) {
-      const likes = LIKES[B.state]; let pick = B.form;
+      const likes = B.place === 'screen' && B.arrived ? ['cube', 'shard', 'cube'] : B.place === 'perch' && B.arrived ? ['puddle', 'drop', 'amoeba'] : LIKES[B.state]; let pick = B.form;
       for (let tries = 0; tries < 4 && pick === B.form; tries++) pick = likes[Math.floor(Math.random() * likes.length)];
       B.form = pick; B.nextShift = B.time + 7 + Math.random() * 12;
     }

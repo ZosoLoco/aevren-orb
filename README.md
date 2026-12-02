@@ -2,7 +2,16 @@
 
 Aevren as a ferrofluid orb in mixed reality. A static WebXR page: open it in the Quest browser and enter mixed reality.
 
-Build 3: the orb, free to change shape, with the hive's units and the colony's creatures, drawn by the same code as on the TVs (`vendor/aevren-colony.js`).
+Build 4: the orb roams the room, knows the furniture and the screens, and real hands and bodies hide what is behind them.
+
+- Room (`src/room.js`): reads the headset's room setup (floor, walls, furniture, screens). Units drive only on free floor,
+  never through furniture or walls; the Skiff flies over furniture and under the ceiling; creatures can go and sit on a
+  bed or table top. Only boxes, outlines and labels are kept; no camera image is read.
+- The orb moves: it glides between you, the real screens and the furniture, rising over what is in the way. An open palm
+  held up calls it back. While listening, thinking or speaking it stays with you. Each real screen gets a faint frame
+  that glows while the orb is at it. `AEVREN_ORB.goTo('screen', AEVREN_ROOM.screens[0])` sends it somewhere.
+- Occlusion: with the headset's depth sensing on, hands, body and furniture hide the orb, the units and the creatures.
+- The creatures are drawn by the same code as on the TVs (`vendor/aevren-colony.js`).
 - A hand nearby: spikes rise toward it and the orb leans in.
 - An open palm held out: it settles onto the palm and rides it.
 - A fingertip poke: it flinches, jumps back and reforms.

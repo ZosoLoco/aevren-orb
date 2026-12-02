@@ -2,7 +2,7 @@
 // A creature gets into a unit two ways: you pinch it and drop it in, or it decides to go by itself.
 // The creatures here are stand-ins until the link to Aevren's real colony is in; setColony() swaps them.
 import * as THREE from 'three';
-import { SAMPLE_COLONY } from './colony-sample.js?v=3';
+import { SAMPLE_COLONY } from './colony-sample.js?v=4';
 
 // How each of the colony's four species drives a unit it lives in. Their look is not decided here: every creature
 // is drawn by the same code the TVs use (vendor/aevren-colony.js), from its own record.
@@ -120,8 +120,27 @@ export function createHive(scene) {
   let turn = 0;
   const _right = new THREE.Vector3(), _up = new THREE.Vector3();
   // facing: the viewer's orientation, so each creature's card can face you.
-  H.update = (hands, orbPos, eye, dt, facing) => {
+  // Put every unit on a free piece of floor near (x, z): used at the start and whenever the room becomes known.
+  H.settle = (room, x, z) => {
+    H.center.set(x, 0, z); let i = 0;
+    for (const bot of H.bots) {
+      const a = (i++ / H.bots.length) * 6.283, spot = room.nearestFree(x + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5, bot.kind === 'perch' ? 0.3 : 0.14);
+      bot.pos.set(spot.x, 0, spot.z); bot.goal.copy(bot.pos); bot.wait = 0;
+    }
+  };
+  let roomStamp = '';
+  H.update = (hands, orbPos, eye, dt, facing, room) => {
     dt = Math.min(dt, 0.05); H.time += dt;
+    if (room && room.known) {
+      H.floorY = room.floorY;
+      if (room.stamp !== roomStamp) {                                    // the room changed: nobody may be left inside furniture
+        roomStamp = room.stamp;
+        for (const bot of H.bots) { const m = bot.kind === 'perch' ? 0.3 : 0.14; if (!room.free(bot.pos.x, bot.pos.z, m)) { const spot = room.nearestFree(bot.pos.x, bot.pos.z, m); bot.pos.set(spot.x, 0, spot.z); bot.goal.copy(bot.pos); } }
+      }
+    }
+    const flies = (bot) => bot.kind === 'skiff';
+    const mayStand = (bot, x, z) => !room || !room.known || (flies(bot) ? room.inside(x, z, 0.25) : room.free(x, z, 0.14));
+    const mayDrive = (bot, x, z) => !room || !room.known || (flies(bot) ? room.inside(x, z, 0.25) : room.clear(bot.pos.x, bot.pos.z, x, z, 0.14));
     // ---- bots
     for (const bot of H.bots) {
       const rider = bot.rider && bot.rider.where === 'inside' ? bot.rider : null;
@@ -131,8 +150,12 @@ export function createHive(scene) {
         if (kind.habit === 'circle') { const a = H.time * 0.35 + bot.pos.x; bot.goal.set(orbPos.x + Math.cos(a) * 0.55, 0, orbPos.z + Math.sin(a) * 0.55); }
         else if (kind.habit === 'follow') { _a.set(eye.x - bot.pos.x, 0, eye.z - bot.pos.z); const d = _a.length(); bot.goal.copy(bot.pos); if (d > 0.7) bot.goal.addScaledVector(_a.normalize(), d - 0.6); }
         else if (bot.wait <= 0 || bot.goal.distanceTo(bot.pos) < 0.04) {
-          const reach = kind.habit === 'drift' ? 1.1 : 0.7;
-          bot.goal.set(H.center.x + (Math.random() - 0.5) * 2 * reach, 0, H.center.z + (Math.random() - 0.5) * 2 * reach);
+          const reach = kind.habit === 'drift' ? 1.6 : 1.0;
+          bot.goal.copy(bot.pos);
+          for (let tries = 0; tries < 10; tries++) {                     // somewhere it can actually get to
+            const gx = bot.pos.x + (Math.random() - 0.5) * 2 * reach, gz = bot.pos.z + (Math.random() - 0.5) * 2 * reach;
+            if (mayStand(bot, gx, gz) && mayDrive(bot, gx, gz)) { bot.goal.set(gx, 0, gz); break; }
+          }
           bot.wait = kind.habit === 'dart' ? 1.5 + Math.random() * 2 : 6 + Math.random() * 6;
         }
         _a.subVectors(bot.goal, bot.pos).setY(0); const dist = _a.length();
@@ -141,10 +164,15 @@ export function createHive(scene) {
           turn = Math.atan2(Math.sin(turn), Math.cos(turn));
           bot.heading += Math.sign(turn) * Math.min(Math.abs(turn), 2.6 * dt);
           const ahead = Math.max(0, Math.cos(turn));                   // drive only when roughly facing the goal
-          bot.pos.x += Math.sin(bot.heading) * kind.speed * ahead * dt; bot.pos.z += Math.cos(bot.heading) * kind.speed * ahead * dt;
+          const nx = bot.pos.x + Math.sin(bot.heading) * kind.speed * ahead * dt, nz = bot.pos.z + Math.cos(bot.heading) * kind.speed * ahead * dt;
+          if (mayStand(bot, nx, nz)) { bot.pos.x = nx; bot.pos.z = nz; }
+          else { bot.goal.copy(bot.pos); bot.wait = 0; bot.heading += 1.2; }   // something real is in the way: turn and pick again
         }
       }
-      const lift = bot.hover ? bot.hover * (rider ? 1 : 0.08) : 0;      // an empty Skiff sits on the floor
+      let lift = bot.hover ? bot.hover * (rider ? 1 : 0.08) : 0;        // an empty Skiff sits on the floor
+      if (bot.hover && rider && room && room.known) {                    // in the air it clears the furniture and stays under the ceiling
+        lift = Math.min(Math.max(lift, room.heightOver(bot.pos.x, bot.pos.z, 0.2) - room.floorY + 0.3), room.ceilingY - room.floorY - 0.35);
+      }
       bot.lift = (bot.lift ?? lift) + (lift - (bot.lift ?? lift)) * (1 - Math.exp(-2 * dt));
       bot.group.position.set(bot.pos.x, H.floorY + bot.lift + (bot.hover && rider ? Math.sin(H.time * 2.1) * 0.012 : 0), bot.pos.z);
       bot.group.rotation.y = bot.heading;
@@ -171,11 +199,25 @@ export function createHive(scene) {
         const a = H.time * 0.9 + (ring++ / Math.max(free, 1)) * 6.283, r = 0.17 + 0.02 * Math.sin(H.time * 1.3 + bug.phase);
         _a.set(orbPos.x + Math.cos(a) * r, orbPos.y + Math.sin(H.time * 1.7 + bug.phase) * 0.05, orbPos.z + Math.sin(a) * r);
         bug.pos.lerp(_a, 1 - Math.exp(-4 * dt));
-        if (H.time > bug.nextWish) {                                     // its own idea: go and live in a unit for a while
-          const empty = H.bots.filter((b) => !b.rider);
-          if (empty.length) enter(bug, empty[Math.floor(Math.random() * empty.length)], false);
+        if (H.time > bug.nextWish) {                                     // its own idea: live in a unit for a while, or go and sit somewhere
+          const empty = H.bots.filter((b) => !b.rider), seats = room && room.known ? room.perches() : [];
+          if (seats.length && (Math.random() < 0.4 || !empty.length)) {
+            const o = seats[Math.floor(Math.random() * seats.length)];
+            bug.perch = new THREE.Vector3(o.minX + 0.1 + Math.random() * Math.max(0.01, o.maxX - o.minX - 0.2), o.top + 0.035, o.minZ + 0.1 + Math.random() * Math.max(0.01, o.maxZ - o.minZ - 0.2));
+            bug.box = o; bug.where = 'perched'; bug.stay = 30 + Math.random() * 60;
+          } else if (empty.length) enter(bug, empty[Math.floor(Math.random() * empty.length)], false);
           bug.nextWish = H.time + 15 + Math.random() * 25;
         }
+      }
+      if (bug.where === 'perched') {                                     // walking about on top of the bed or the table
+        bug.stay -= dt;
+        if (bug.pos.distanceTo(bug.perch) < 0.02 && Math.random() < dt * 0.5) {
+          const o = bug.box; bug.perch.set(Math.min(o.maxX - 0.06, Math.max(o.minX + 0.06, bug.perch.x + (Math.random() - 0.5) * 0.4)), o.top + 0.035, Math.min(o.maxZ - 0.06, Math.max(o.minZ + 0.06, bug.perch.z + (Math.random() - 0.5) * 0.4)));
+        }
+        _a.subVectors(bug.perch, bug.pos); const d = _a.length(), far = d > 0.5;
+        if (d > 1e-4) bug.pos.addScaledVector(_a.normalize(), Math.min(d, (far ? 0.6 : 0.05) * dt));
+        if (far) bug.pos.y = Math.max(bug.pos.y, bug.perch.y + 0.15 * Math.min(1, d));   // it flies over, then lands
+        if (bug.stay <= 0) { bug.where = 'free'; bug.nextWish = H.time + 12 + Math.random() * 20; }
       }
       bug.mesh.position.copy(bug.pos);
       bug.mesh.scale.setScalar(bug.where === 'inside' ? 0.8 : bug.where === 'carried' ? 1.35 : 1);
@@ -191,7 +233,7 @@ export function createHive(scene) {
       if (h.pinch && !h.wasPinch && !H.bugs.some((b) => b.hand === h)) {
         let best = null, bestD = GRAB;
         for (const bug of H.bugs) {
-          if (bug.where !== 'free' && bug.where !== 'inside') continue;
+          if (bug.where !== 'free' && bug.where !== 'inside' && bug.where !== 'perched') continue;
           const d = bug.pos.distanceTo(h.pinchAt) - (bug.where === 'inside' ? 0.05 : 0);
           if (d < bestD) { best = bug; bestD = d; }
         }
