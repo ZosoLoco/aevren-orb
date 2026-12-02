@@ -100,6 +100,8 @@ export const radiusOf = (vol) => Math.sqrt(areaOf(vol) / Math.PI);
 export function createGoo(scene, orbUniforms) {
   const G = { pools: [], drops: [], mode: 'whole', orbVol: V0, time: 0, floorY: 0, woke: false, main: null, scale: 1 };
   const root = new THREE.Group(); scene.add(root);
+  G.onSound = null; const _snd = new THREE.Vector3();                   // build 7: (name, position, volume) for src/sound.js
+  const sfx = (name, x, y, z, k) => { if (G.onSound) G.onSound(name, _snd.set(x, y, z), k); };
   const rim = orbUniforms.uRim, time = { value: 0 };     // the pools share the orb's mood colour, live
   const geometry = poolGeometry();
   const dropGeometry = new THREE.SphereGeometry(1, 18, 12);
@@ -149,6 +151,7 @@ export function createGoo(scene, orbUniforms) {
   };
   // Fluid arriving on a surface at (x, z).
   function land(x, y, z, box, vol, life) {
+    sfx('splat', x, y, z, Math.min(1, 0.35 + vol / (0.03 * V0)));
     for (const p of G.pools) {
       if (p.box !== box || Math.abs(p.y - y) > 0.03 || p.leaving) continue;
       const d = Math.hypot(p.x - x, p.z - z);
@@ -168,12 +171,12 @@ export function createGoo(scene, orbUniforms) {
     const y = box ? box.top : (room && room.known ? room.floorY : G.floorY);
     if (orbPos.y - y < 0.06) return false;               // nothing under it to pour onto
     G.main = makePool(orbPos.x, y, orbPos.z, box, 0, Infinity); G.main.main = true;
-    G.mode = 'pouring'; return true;
+    G.mode = 'pouring'; sfx('pour', orbPos.x, orbPos.y, orbPos.z); return true;
   };
   // Call it back up into one body.
   G.gather = () => {
     for (const p of G.pools) if (!p.main) p.life = 0;     // every splash and drip comes home too
-    if (G.mode === 'pouring' || G.mode === 'pooled') { G.mode = 'gathering'; return true; }
+    if (G.mode === 'pouring' || G.mode === 'pooled') { G.mode = 'gathering'; if (G.main) sfx('gather', G.main.x, G.main.y, G.main.z); return true; }
     return false;
   };
 
@@ -186,7 +189,7 @@ export function createGoo(scene, orbUniforms) {
     // ---- the body and its main pool
     if (G.mode === 'pouring' && G.main) {
       const dv = Math.min(rate, G.orbVol); G.orbVol -= dv; G.main.vol += dv;
-      if (G.orbVol <= V0 * 0.012) { G.main.vol += G.orbVol; G.orbVol = 0; G.mode = 'pooled'; }
+      if (G.orbVol <= V0 * 0.012) { G.main.vol += G.orbVol; G.orbVol = 0; G.mode = 'pooled'; sfx('spread', G.main.x, G.main.y, G.main.z); }
     } else if (G.mode === 'gathering' && G.main) {
       const dv = Math.min(rate * 1.25, G.main.vol); G.main.vol -= dv; G.orbVol += dv;
       if (G.main.vol <= V0 * 0.004) { G.orbVol += G.main.vol; dropPool(G.main); G.mode = 'whole'; }
@@ -244,6 +247,7 @@ export function createGoo(scene, orbUniforms) {
           const dx = Math.cos(i * STEP), dz = Math.sin(i * STEP);
           G.spit(_a.set(pool.x + dx * (pool.clip[i] + 0.03), pool.y - 0.01, pool.z + dz * (pool.clip[i] + 0.03)),
             new THREE.Vector3(dx * 0.12, -0.1, dz * 0.12), dv, pool.main ? 1e9 : pool.life);
+          sfx('drip', pool.x + dx * pool.clip[i], pool.y, pool.z + dz * pool.clip[i]);
         }
       }
       pool.uniforms.uThick.value += (thick * Math.min(1, 0.25 + pool.vol / (V0 * 0.002)) - pool.uniforms.uThick.value) * (1 - Math.exp(-8 * dt));
@@ -257,7 +261,7 @@ export function createGoo(scene, orbUniforms) {
         if (hand && hand.seen) f.set(hand.tip.x - pool.x, hand.tip.y - pool.y, hand.tip.z - pool.z); else f.set(9, 9, 9);
         const inside = Math.hypot(f.x, f.z) < reach - 0.05 && f.y - FINGER < h * 0.9 && f.y > -0.04;
         if (inside && !pool.touching[i]) {               // first contact: a ripple, and it knows it was touched
-          pool.uniforms.uRipple.value.set(f.x, f.z, 0, 1);
+          pool.uniforms.uRipple.value.set(f.x, f.z, 0, 1); sfx('press', hand.tip.x, hand.tip.y, hand.tip.z, 0.7);
           if (pool.main && G.mode === 'pooled') G.woke = true;
         }
         pool.touching[i] = inside;

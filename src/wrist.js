@@ -205,6 +205,7 @@ export function createWrist(scene, rimUniform, { side = 'left' } = {}) {
               grow: 0, growVel: 0, jiggle: 0, beadPress: 0, beadVel: 0, shiver: 0, armed: true, lastTap: -9, taps: 0, closingAt: 0 };
   const time = { value: 0 };
   const root = new THREE.Group(); root.visible = false; scene.add(root);         // the ring and the bead
+  W.root = root;                                                                  // where it is (sounds come from it)
   const display = new THREE.Group(); display.visible = false; scene.add(display); // the gel slab
   const ring = new THREE.Mesh(ringGeometry(), new THREE.ShaderMaterial({ vertexShader: ringVertex, fragmentShader: gooFragment, defines: TINTED,
     uniforms: { uAxes: { value: new THREE.Vector2(BRACER.across, BRACER.deep) }, uTube: { value: BRACER.tube }, uTime: time, uOpen: { value: 0 }, uShiver: { value: 0 },

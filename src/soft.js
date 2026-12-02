@@ -99,6 +99,9 @@ function dome(rim, time, size, height, label) {
   return { mesh, uniforms };
 }
 
+// Where every gel button sends its sounds, name ('press', 'fire', 'release') and world position: main.js sets it once.
+export const SOFT = { sound: null };
+
 // A pad of gel with a row of buttons on it, and optionally a card of text behind them.
 // spec.buttons: [{ id, label, small, radius, hold (seconds it must be held), ink }]   spec.onPress(id)
 // Build 7 (the wrist lays its buttons out itself): spec.pad === false leaves out the pad, spec.bloom === false keeps
@@ -106,6 +109,7 @@ function dome(rim, time, size, height, label) {
 export function createPanel(scene, rimUniform, spec) {
   const time = { value: 0 };
   const group = new THREE.Group(); group.visible = false; scene.add(group);
+  const _snd = new THREE.Vector3(), sfx = (name, b) => { const f = spec.onSound || SOFT.sound; if (f) f(name, b.mesh.getWorldPosition(_snd)); };
   const P = { group, buttons: [], shown: false, age: 0, grow: 0, growVel: 0, anchor: new THREE.Vector3(), aim: new THREE.Quaternion(), placed: false, away: 0 };
   const radii = spec.buttons.map((b) => b.radius || 0.027), gap = 0.012;
   const span = radii.reduce((s, r) => s + 2 * r, 0) + gap * (radii.length - 1);
@@ -230,6 +234,8 @@ export function createPanel(scene, rimUniform, spec) {
         b.vel += (-300 * b.press - 8.5 * b.vel) * dt; b.press = Math.max(-0.35, b.press + b.vel * dt);
         if (b.wasTouching) { b.swayVel.x += (Math.random() - 0.5) * 0.03; b.swayVel.y += (Math.random() - 0.5) * 0.03; }
       }
+      if (touching && !b.wasTouching && live) { b.squished = true; sfx('press', b); }            // the finger sinks in
+      else if (!touching && b.wasTouching && b.squished) { b.squished = false; sfx('release', b); }   // it springs back
       b.wasTouching = touching;
       b.swayVel.x += (-240 * b.sway.x - 7 * b.swayVel.x) * dt; b.swayVel.y += (-240 * b.sway.y - 7 * b.swayVel.y) * dt;
       b.sway.x = THREE.MathUtils.clamp(b.sway.x + b.swayVel.x * dt, -0.006, 0.006); b.sway.y = THREE.MathUtils.clamp(b.sway.y + b.swayVel.y * dt, -0.006, 0.006);
@@ -237,8 +243,8 @@ export function createPanel(scene, rimUniform, spec) {
       const deep = b.press > FIRE * 0.85;
       if (b.press < REARM) { b.armed = true; b.fired = false; }
       if (live && b.enabled && deep && b.armed) {
-        if (!b.hold) { b.armed = false; b.lit = 1; spec.onPress && spec.onPress(b.id); }
-        else if (!b.fired) { b.fill += dt / b.hold; if (b.fill >= 1) { b.fired = true; b.armed = false; b.lit = 1; spec.onPress && spec.onPress(b.id); } }
+        if (!b.hold) { b.armed = false; b.lit = 1; sfx('fire', b); spec.onPress && spec.onPress(b.id); }
+        else if (!b.fired) { b.fill += dt / b.hold; if (b.fill >= 1) { b.fired = true; b.armed = false; b.lit = 1; sfx('fire', b); spec.onPress && spec.onPress(b.id); } }
       }
       if (!deep || !b.enabled) b.fill = Math.max(0, b.fill - dt * 2.5);
       b.lit = Math.max(0, b.lit - dt * 2.2);

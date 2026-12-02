@@ -16,6 +16,9 @@ import { createWrist, createStandIn } from './src/wrist.js?v=7';      // build 7
 import { installPages, words } from './src/wrist-pages.js?v=7';
 import { createLights } from './src/lights.js?v=7';
 import { createGround } from './src/ground.js?v=7';
+import { SOFT } from './src/soft.js?v=7';
+import { createSound } from './src/sound.js?v=7';      // build 7: public domain sounds, placed in the room
+import { createQuest } from './src/quest.js?v=7';      // build 7: the headset as a place in Aevren's colony
 
 const statusEl = document.getElementById('status');
 const linkEl = document.getElementById('link');
@@ -44,6 +47,9 @@ const hive = createHive(scene);
 const room = createRoom();
 const goo = createGoo(scene, uniforms);
 const caption = createCaption(scene);
+const sound = createSound();                    // silent until the first tap or click wakes it
+goo.onSound = hive.onSound = (name, at, k) => sound.play(name, at, typeof k === 'number' ? { volume: k } : k || {});
+SOFT.sound = (name, at) => sound.play(name, at);         // every gel button, on the wrist or anywhere else
 const formNames = Object.keys(FORMS);
 
 // A thin frame drawn on each real screen the headset knows about: it glows while Aevren is at that screen.
@@ -79,19 +85,27 @@ function linkLine() {
   linkEl.textContent = !link.available ? link.reason : on ? `Linked to ${link.agent}. Press Talk and speak; it stops listening when you do.` : 'Reaching Aevren…';
   linkEl.classList.toggle('on', on); linkEl.classList.toggle('dim', !on);
 }
+let soundPhase = 'off';
+function phaseSound(p) {                         // the microphone opening and closing, and a hum while it thinks
+  if (p === 'listening' && soundPhase !== 'listening') sound.play('listenStart', orb.pos);
+  else if (soundPhase === 'listening' && p !== 'listening') sound.play('listenStop', orb.pos);
+  if (p === 'thinking') sound.loop('hum', orb.pos); else sound.stopLoop('hum');
+  soundPhase = p;
+}
+const wristAt = () => (wrist && wrist.tracked && wrist.root ? wrist.root.position : orb.pos);
 link = createLink({
-  phase(p) { orb.setState(p === 'arming' || p === 'listening' ? 'listening' : p === 'thinking' ? 'thinking' : p === 'speaking' ? 'speaking' : 'idle'); mood(); },
+  phase(p) { orb.setState(p === 'arming' || p === 'listening' ? 'listening' : p === 'thinking' ? 'thinking' : p === 'speaking' ? 'speaking' : 'idle'); mood(); phaseSound(p); },
   heard(text) { if (text.trim()) caption.say('you', text); },
   reply(text) { if (text.trim()) caption.say('aevren', text); },
   note(text) { caption.say('note', text); },
   ask(request) {
     if (!request || !request.approval_id || asks.some((a) => a.approval_id === request.approval_id)) return;
-    asks.push(request); showAsk(); mood();
+    asks.push(request); showAsk(); mood(); sound.play('ask', wristAt());
     caption.say('note', asks.length === 1 ? `${link.agent} asks to ${words(request.tool).toLowerCase()}. The question is on your wrist.`   // build 7: look at the wrist
       : `${link.agent} has ${asks.length} questions waiting. They are on your wrist, oldest first.`, 8);
   },
   answered(result) { const i = asks.findIndex((a) => a.approval_id === result.approval_id); if (i >= 0) { asks.splice(i, 1); showAsk(); mood(); } },
-  link(on) { if (!on) { asks.length = 0; showAsk(); mood(); } linkLine(); },   // a card that cannot be answered is worse than none: Aevren sends what is still waiting when the link returns
+  link(on) { if (!on) { asks.length = 0; showAsk(); mood(); } else sound.play('link', orb.pos); linkLine(); },   // a card that cannot be answered is worse than none: Aevren sends what is still waiting when the link returns
 });
 linkLine();
 if (!link.available) { voiceBtn.disabled = true; voiceBtn.textContent = 'Voice needs the link'; }
@@ -157,14 +171,20 @@ const ground = createGround(scene, uniforms.uRim);
 function answer(approve) {
   const request = asks.shift(); if (!request) return;
   const sent = link.decide(request.approval_id, approve === true);
+  if (sent) sound.play(approve ? 'approved' : 'denied', wristAt());
   caption.say('note', !sent ? 'The link to Aevren dropped. Nothing was sent.' : approve ? 'Approved.' : 'Denied.', 4);
   showAsk(); mood();
 }
 function showAsk() { wrist.ask(asks[0] || null, Math.max(0, asks.length - 1)); }
+wrist.on.toggle = (open) => { sound.play('bead', wristAt()); sound.play(open ? 'bracerOpen' : 'bracerClose', wristAt()); };
+// The headset as a place in the colony: it reports in while mixed reality runs; a creature plucked out of a screen
+// really leaves that screen, and one put into a screen goes there (hive.onPluck / onRelease, wired with the life work).
+const quest = createQuest((path, body, keepalive) => link.postCulture(body, keepalive));
+window.addEventListener('pagehide', () => quest.stop());
 
 window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room; window.AEVREN_GOO = goo;   // so a console, or Aevren later, can drive them
 window.AEVREN_LINK = link; window.AEVREN_DOCK = dock; window.AEVREN_ASK = ask; window.AEVREN_CAPTION = caption; window.AEVREN_HANDS = hands;
-window.AEVREN_WRIST = wrist; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_STANDIN = standIn; window.AEVREN_TINT = TINT;
+window.AEVREN_SOUND = sound; window.AEVREN_QUEST = quest; window.AEVREN_WRIST = wrist; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_STANDIN = standIn; window.AEVREN_TINT = TINT;
 
 // ---------- preview: the pointer is a fingertip on a plane through the orb
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.7),
@@ -181,6 +201,7 @@ function pointer(event, pinch) {
 }
 window.addEventListener('pointermove', (e) => pointer(e));
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  sound.wake();                                                           // the preview's first click wakes the sound
   if (renderer.xr.isPresenting) return;
   pointer(e);                                                             // aim first, then see what is under the pointer
   if (!wrist.pointer(ray.ray, true)) pointer(e, true);                    // on the wrist it is a press (or the bead), not a pinch at the orb
@@ -243,7 +264,9 @@ async function enterXR() {
     goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = false; own.until = 0; own.dwell = 0;
     for (const h of hands) h.seen = false;
     if (!link.available) caption.say('note', `${link.reason} Talking is off here.`, 9);
+    if (link.available) quest.start();                                  // the colony may hold creatures here now
     session.addEventListener('end', () => {
+      sound.stopAll(0.2); quest.stop();                                 // everything it held goes home
       scene.background = PREVIEW_BG; uiEl.classList.remove('hidden'); enterBtn.disabled = false;
       goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = true; own.until = 0;
     });
@@ -256,13 +279,15 @@ if (navigator.xr && navigator.xr.isSessionSupported) {
     if (ok) { enterBtn.disabled = false; statusEl.textContent = 'Headset ready. Inside, look at your left wrist: tap the bead on the goo bracer with your other hand to open or close it, and press its gel buttons with a fingertip. Poke the orb and it splashes. Offer an open palm and it settles on it.'; }
   }).catch(() => {});
 }
-enterBtn.addEventListener('click', () => { if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
+enterBtn.addEventListener('click', () => { sound.wake(); if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
 
 // ---------- loop
 const UP = new THREE.Vector3(0, 1, 0);
-let pokes = 0, wasMode = 'whole', lastTime = null;
+let pokes = 0, wasMode = 'whole', lastTime = null, heldThread = false;
+const _earUp = new THREE.Vector3();
 const _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _vel = new THREE.Vector3(), _aim = new THREE.Vector3();
 function splash() {                                                     // poked: a few blobs fly off the far side
+  sound.play(goo.orbVol < 0.5 * V0 ? 'press' : 'splash', orb.pos);
   if (goo.orbVol < 0.5 * V0) return;                                    // it keeps at least half of itself
   _dir.subVectors(orb.pos, orb.pokeFrom); if (_dir.lengthSq() < 1e-8) _dir.set(0, 0, -1); _dir.normalize();
   for (let i = 0; i < 3; i++) {
@@ -298,6 +323,7 @@ renderer.setAnimationLoop((time, frame) => {
     }
   } else if (!xr) { _eye.copy(camera.position); camera.getWorldDirection(_fwd); }
   const facing = (xr ? renderer.xr.getCamera() : camera).quaternion;
+  sound.listen(_eye, _fwd, _earUp.set(0, 1, 0).applyQuaternion(facing));   // the listener is your head
   hive.update(hands, orb.pos, _eye, dt, facing, room);                  // first, so a hand carrying a creature is known to be busy
 
   // ---- the wrist (build 7). In the room it is worn on the wrist of that hand and pressed only by the other one;
@@ -346,6 +372,7 @@ renderer.setAnimationLoop((time, frame) => {
 
   // ---- the body. While any of it lies in a pool it stays above that pool; when almost none is left there is nothing to touch.
   orb.update(goo.scale < 0.15 ? NO_HANDS : hands, dt, room, roaming && goo.mode === 'whole' ? _eye : null, _fwd);
+  if (!!orb.held !== heldThread) { heldThread = !!orb.held; sound.play(heldThread ? 'press' : 'pluck', orb.pos, heldThread ? { volume: 0.6 } : { rate: 0.8 }); }
   const level = link.sample(); orb.voice = phase === 'speaking' ? level : 0;
   link.place(orb.pos, _eye, _fwd);
   if (phase === 'speaking' && caption.lines.length) caption.until = Math.max(caption.until, caption.time + 2);   // the words stay up while it speaks them

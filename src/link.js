@@ -223,6 +223,16 @@ export function createLink(on = {}) {
   }
   // One of Aevren's fixed room choices, by position in the same list the glasses use: 0 back to normal, 1 to 4 the
   // calm, focused, alert and playful scenes, 5 to 10 off, dim, half, bright, warm and warm 100% for the allow-listed lights.
+  // The colony (build 7, with the Core's pluck1): the headset reports in and moves a creature by hand. Only this one
+  // path, only with this browser's sign-in; keepalive lets the last "leave" go out while the page is closing.
+  L.postCulture = async (body, keepalive) => {
+    if (!L.available || !body || typeof body !== 'object') return null;
+    try {
+      const response = await fetch('/api/culture/events', { method: 'POST', cache: 'no-store', keepalive: !!keepalive,
+        headers: { 'Content-Type': 'application/json', 'X-Local-Agent-Dashboard-Token': token }, body: JSON.stringify(body) });
+      return response.ok ? await response.json() : null;
+    } catch (e) { return null; }
+  };
   L.scene = (n) => (L.available && Number.isInteger(n) && n >= 0 && n <= 10 ? post('/api/glasses/scene', { n }) : Promise.resolve(null));
   // One allow-listed light on or off. It goes through Aevren's approval gate like its own light tools, so the
   // question comes back over the chat socket and is answered on the wrist.
