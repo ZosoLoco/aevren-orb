@@ -44,6 +44,38 @@ Build 7: the wrist. The floating dock sank into the bed when you sat on it, so t
   gate decides, as for its own light tools). Nothing else. Not on the wrist: TV power or input, the laptop's windows
   and media; those have no route a paired browser may use.
 
+Build 7: life. The colony's creatures live in the room now, not only around the orb, and the real screens are doors.
+
+- Exploring (`src/life.js`): they walk the floor and the tops of the furniture, climb up and down the sides, and wander
+  between places: a table, a bed, a unit, near you, near the orb, a screen. They rest, groom, doze, stand watch at the
+  edge of a table (the sentries), follow one another in pairs and lines, and stop to meet: antennae touch and the
+  seams glow. The jellies (and the winged sleepers now and then) fly. Each caste has its own temper, each body its pace.
+  A card lies flat on whatever its creature walks on (floor, top, the side it climbs, the glass); in the air it faces you.
+- Never inside furniture, a wall or under the floor (checked over minutes of simulated life). Tops higher than 1.3 m are
+  walls to them. On the floor they keep about 0.4 m from your head (your feet) and slip away sideways if you step
+  close; hold a hand palm down low over the floor or a table and they come and gather under it.
+- With Aevren: three always stay with the orb (the ferro spores first). When Aevren listens or speaks, three more come
+  close; a few seconds after it falls quiet they go back down into the room. They still move into the units by
+  themselves, and you can still drop one into a unit.
+- The screens (`room.screens`): they climb up to a screen (up its stand, or up the wall under a screen hung on a wall
+  and out over its lower edge), walk on the glass, tap it (a ring of light where they touch, in the frames' colour),
+  peer in (the glass glows under them), and some dive in (they shrink into the glass with a ring) and later climb out
+  of that screen or another, often by a corner, as the creatures on the TVs do.
+- Pulling one out (`src/glass.js` draws it): pinch on the glass or just in front of it (within about 4 cm) and pull
+  away. A gooey strand stretches out of the screen, the screen's light gathering at its foot, thins, and snaps at
+  about 15 cm, throwing a few beads; the creature is in your pinch. Let go too soon and it slips back in. Let go of a
+  held creature in the air and it drops, lands and goes off exploring; let go of it against a screen and it dives in.
+- Marking a screen by hand, for a room set up without screens: `AEVREN_HIVE.startMarkScreen()` (for a button), then
+  pinch two opposite corners of the real screen. It is kept for the session (`room.markScreen`, `room.marked`).
+- For the host (the Core's side, not wired yet): `hive.onPluck = async ({ screen, u, v }) => record | null` (u, v from
+  the picture's top left; a record that comes back is the creature that comes out, null or no hook: one of the
+  headset's own), `hive.onRelease = async ({ screen, uid }) => {}` (a held creature was put into that screen, or slipped
+  back), `hive.emerge(record, screen, u, v)`, `hive.dive(uid, screen)`, `hive.rim` (the colour of the light on the
+  glass), `hive.onMove` (now also `{ uid, into: 'screen-1', screen, placed }` and `{ uid, outOf: 'screen-1', screen }`).
+- Cost: as build 6. At most 14 creatures, one draw call each; the light on the glass is one instanced draw, the strand
+  one, and none of them draw while nothing is lit. Pictures are redrawn every other frame while moving and close,
+  less often when still or far (at most 8 a frame).
+
 Build 6: things you touch. Gel buttons that give under a fingertip, goo that pools on real surfaces, and the link to Aevren.
 
 - Gel buttons (`src/soft.js`): a small dock floats below your view and follows lazily, tilted toward you. Each button is a
@@ -90,4 +122,6 @@ Build 4: the orb roams the room, knows the furniture and the screens, and real h
 On a desktop the page is a preview: the pointer is a fingertip, and the buttons switch state and mood.
 
 Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/wrist.js` (the bracer and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
+
+Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/cards.js` (captions), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
 Not yet: Aevren steering the orb's shape and travel itself, the device map (blink each light, point at it), immersive YouTube (handing a video to the headset's YouTube app). `AEVREN_HIVE.onMove` reports every move of a creature.
