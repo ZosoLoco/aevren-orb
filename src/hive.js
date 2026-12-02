@@ -2,7 +2,7 @@
 // A creature gets into a unit two ways: you pinch it and drop it in, or it decides to go by itself.
 // The creatures here are stand-ins until the link to Aevren's real colony is in; setColony() swaps them.
 import * as THREE from 'three';
-import { SAMPLE_COLONY } from './colony-sample.js?v=4';
+import { SAMPLE_COLONY } from './colony-sample.js?v=5';
 
 // How each of the colony's four species drives a unit it lives in. Their look is not decided here: every creature
 // is drawn by the same code the TVs use (vendor/aevren-colony.js), from its own record.

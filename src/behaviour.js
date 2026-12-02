@@ -1,7 +1,7 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
 import * as THREE from 'three';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=4';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=5';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it
@@ -88,13 +88,16 @@ export function createBehaviour(uniforms) {
       const dest = beckon ? _dest.copy(beckon.palm).addScaledVector(beckon.normal, 0.16) : destination(room, eye);
       if (room && room.known) {
         if (room.outline && !room.inside(dest.x, dest.z, 0.2)) { const spot = room.nearestFree(dest.x, dest.z, 0.25); dest.x = spot.x; dest.z = spot.z; }
-        dest.y = Math.min(Math.max(dest.y, room.floorY + 0.25), room.ceilingY - 0.3);
+        dest.y = Math.min(Math.max(dest.y, room.floorY + 0.25), room.ceilingY - 0.3, eye.y + 0.3);   // never far above your head
       }
       _step.subVectors(dest, B.home); const far = _step.length();
       // On a long trip it rises to clear whatever is underneath, and comes down at the end.
       if (room && room.known && far > 0.25) {
-        const need = room.heightOver(B.home.x, B.home.z, 0.25) + 0.3;
-        if (B.home.y < need) _step.y = Math.max(_step.y, (need - B.home.y) * 3);
+        // Build 4 climbed over anything in the way, wardrobes and shelves included, which sent it to the ceiling.
+        // Now it only hops over things lower than your shoulders; past anything taller it stays at its own height.
+        const over = room.heightOver(B.home.x, B.home.z, 0.25), need = over + 0.3;
+        if (over < eye.y - 0.25 && B.home.y < need) _step.y = Math.max(_step.y, (need - B.home.y) * 3);
+        if (B.home.y > eye.y + 0.35) _step.y = Math.min(_step.y, -0.5);                               // too high: come back down
       }
       const speed = beckon ? 1.1 : busy ? 0.9 : 0.45;                    // metres a second: unhurried when wandering
       if (far > 1e-4) B.home.addScaledVector(_step.normalize(), Math.min(far, speed * dt));

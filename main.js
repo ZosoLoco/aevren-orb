@@ -1,10 +1,10 @@
-// Aevren Orb, build 4. The orb roams your room, knows its furniture and screens, and real hands and bodies hide what is behind them.
+// Aevren Orb, build 5. The orb roams your room, knows its furniture and screens, and real hands and bodies hide what is behind them.
 // On a desktop it runs as a preview where the pointer stands in for a hand.
 import * as THREE from 'three';
-import { createOrb } from './src/orb.js?v=4';
-import { createBehaviour, newHand } from './src/behaviour.js?v=4';
-import { createHive } from './src/hive.js?v=4';
-import { createRoom } from './src/room.js?v=4';
+import { createOrb } from './src/orb.js?v=5';
+import { createBehaviour, newHand } from './src/behaviour.js?v=5';
+import { createHive } from './src/hive.js?v=5';
+import { createRoom } from './src/room.js?v=5';
 
 const statusEl = document.getElementById('status');
 const enterBtn = document.getElementById('enter');
@@ -65,7 +65,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => pointer(e, true));
 window.addEventListener('pointerup', (e) => pointer(e, false));
 for (const b of document.querySelectorAll('[data-state]')) b.addEventListener('click', () => orb.setState(b.dataset.state));
 document.querySelector('[data-mood]').addEventListener('click', () => orb.nextMood());
-import('./src/orb.js?v=4').then(({ FORMS }) => {
+import('./src/orb.js?v=5').then(({ FORMS }) => {
   const names = Object.keys(FORMS);
   document.querySelector('[data-form="next"]').addEventListener('click', () => orb.setForm(names[(names.indexOf(orb.form) + 1) % names.length]));
   document.querySelector('[data-form="free"]').addEventListener('click', () => orb.setForm('free'));
