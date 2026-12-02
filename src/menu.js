@@ -196,6 +196,11 @@ export function createMenu(scene, rimUniform, { side = 'left' } = {}) {
   const dropU = { uRim: sheetRim, uGlow: { value: 0.22 }, uTint: TINT, uTime: time, uWobble: { value: 0 } };
   const drop = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.ShaderMaterial({ vertexShader: dropVertex, fragmentShader: gooFragment, uniforms: dropU, defines: TINTED }));
   drop.visible = false; drop.frustumCulled = false; drop.scale.setScalar(SHEET.drop * SCALE); scene.add(drop);
+  // a bead of goo in the middle of the palm while it faces you: where to press (it swells as the other hand comes)
+  const dotU = { uRim: rimUniform, uGlow: { value: 0.55 }, uTint: TINT, uTime: time, uWobble: { value: 0.3 } };
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.ShaderMaterial({ vertexShader: dropVertex, fragmentShader: gooFragment, uniforms: dotU, defines: TINTED }));
+  dot.visible = false; dot.frustumCulled = false; scene.add(dot);
+  let dotK = 0;
 
   // ---- where things are on the page (the bracer's layout as it was on the left arm: the tabs at the left end)
   const uOf = (d) => SHEET.L - d;                                 // distance from the right end -> u as you read
@@ -426,16 +431,15 @@ export function createMenu(scene, rimUniform, { side = 'left' } = {}) {
   W.at = () => (W.mode === 'sheet' ? group.position : W.mode === 'none' ? null : drop.position);   // where it is (its sounds)
 
   // ---- the palm press. The pressed palm is the one on W.side; the other hand's thumb tip or index fingertip presses it.
-  const G = { inside: 0, armed: true, last: -9, n: 0 };
+  const G = { inside: 0, armed: true, last: -9, n: 0, facing: -1, near: 9, skin: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0), seen: false };
   W.gesture = G;
   const _C = new THREE.Vector3(), _d = new THREE.Vector3(), _toEye = new THREE.Vector3(), _palm = new THREE.Vector3();
   function palmPress(hands, dt) {
     const L = hands.find((h) => h && h.seen && h.side === side) || null;
     const R = hands.find((h) => h && h.seen && h !== L && h.side && h.side !== side) || null;
-    let near = 9, inZone = false;
+    let near = 9, inZone = false, facing = -1;
+    if (L) { _C.copy(L.palm).addScaledVector(L.normal, PALM.skin); facing = _toEye.subVectors(head.eye, _C).normalize().dot(L.normal); G.skin.copy(_C); G.normal.copy(L.normal); }   // the middle of the palm, on its skin
     if (L && R) {
-      _C.copy(L.palm).addScaledVector(L.normal, PALM.skin);       // the middle of the palm, on its skin
-      const facing = _toEye.subVectors(head.eye, _C).normalize().dot(L.normal);
       for (const t of [R.thumbSeen ? R.thumbTip : null, R.tip]) {
         if (!t) continue;
         _d.subVectors(t, _C); const along = _d.dot(L.normal), lat = Math.sqrt(Math.max(0, _d.lengthSq() - along * along));
@@ -443,7 +447,7 @@ export function createMenu(scene, rimUniform, { side = 'left' } = {}) {
         if (facing > PALM.facing && lat < PALM.lateral && along > PALM.under && along < PALM.over) inZone = true;
       }
     }
-    G.inside = inZone ? G.inside + dt : 0;
+    G.inside = inZone ? G.inside + dt : 0; G.facing = facing; G.near = near; G.seen = !!L;
     if (near > PALM.rearm) G.armed = true;
     let fired = null;
     if (inZone && G.armed && G.inside >= PALM.dwell && W.clock - G.last > PALM.cooldown) { G.armed = false; G.last = W.clock; G.n++; fired = L; }
@@ -465,7 +469,14 @@ export function createMenu(scene, rimUniform, { side = 'left' } = {}) {
 
     // ---- the palm press
     const by = W.live ? palmPress(hands, dt) : null;
-    if (!W.live) for (const h of hands) if (h) h.menuBusy = false;
+    if (!W.live) { for (const h of hands) if (h) h.menuBusy = false; G.seen = false; }
+    const showDot = W.live && G.seen && G.facing > 0.45;
+    dotK += ((showDot ? 1 : 0) - dotK) * (1 - Math.exp(-(showDot ? 10 : 16) * dt));
+    dot.visible = dotK > 0.04;
+    if (dot.visible) {
+      const reach = THREE.MathUtils.clamp(1 - (G.near - 0.02) / (PALM.busy - 0.02), 0, 1), r = 0.0055 * dotK * (1 + 0.45 * reach);
+      dot.position.copy(G.skin).addScaledVector(G.normal, 0.003 + r * 0.6); dot.scale.setScalar(r); dotU.uGlow.value = 0.45 + 0.6 * reach;
+    }
     if (by) { _palm.copy(by.palm).addScaledVector(by.normal, PALM.skin); if (W.on.gesture) W.on.gesture(_palm); tap(_palm.clone()); }
 
     // ---- the drop in flight: along an arc, stretched the way it goes
@@ -561,7 +572,7 @@ export function createMenu(scene, rimUniform, { side = 'left' } = {}) {
     for (const P of panels) if (P && P.shown && P.pointer(ray, true)) return true;
     return false;
   };
-  W.parts = { group, sheet, drop, face: canvas };                  // for a console, and checks
+  W.parts = { group, sheet, drop, dot, face: canvas };             // for a console, and checks
   W.spot = spot; W.flight = fly; W.head = head;
   return W;
 }
