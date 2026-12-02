@@ -15,6 +15,7 @@ export function createRoom() {
     screens: [],                  // { center: Vector3, normal: Vector3, right: Vector3, w, h, label }
     stamp: '',                    // changes when the room changes
     asked: false, firstSeen: 0,
+    marked: [],                   // screens marked by hand this session (hive.startMarkScreen): kept whatever the headset reports
   };
 
   function boxOf(points) {
@@ -41,7 +42,7 @@ export function createRoom() {
   R.sync = (frame, refSpace, session, time) => {
     const planes = frame.detectedPlanes, meshes = frame.detectedMeshes;
     const count = (planes ? planes.size : 0) + (meshes ? meshes.size : 0);
-    if (!R.firstSeen) R.firstSeen = time || 1;
+    if (!R.firstSeen) { R.firstSeen = time || 1; R.marked.length = 0; }        // a new session: marks from the last one do not fit this room
     // No room after a few seconds: ask the headset to run its room setup, once.
     if (count === 0 && !R.asked && time - R.firstSeen > 4 && session && session.initiateRoomCapture) {
       R.asked = true; try { session.initiateRoomCapture().catch(() => {}); } catch (e) { /* not offered here */ }
@@ -84,6 +85,7 @@ export function createRoom() {
       if (dup) { dup.top = Math.max(dup.top, b.maxY); continue; }               // the plane and the box of the same bed
       R.obstacles.push({ label, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, top: b.maxY });
     }
+    for (const sc of R.marked) R.screens.push(sc);
     R.known = true;
     return R;
   };
@@ -97,6 +99,10 @@ export function createRoom() {
     R.screens = [{ center: new THREE.Vector3(-0.2, floorY + 0.62, -2.08), normal: new THREE.Vector3(0, 0, 1), right: new THREE.Vector3(1, 0, 0), w: 0.7, h: 0.4, label: 'screen' }];
     return R;
   };
+
+  // Keep a screen marked by hand ({ center, normal, right, w, h, label }) for the rest of the session. The stamp
+  // changes so that whatever draws or uses the screens picks it up.
+  R.markScreen = (sc) => { R.marked.push(sc); R.screens.push(sc); R.stamp += '+'; return sc; };
 
   // Is this floor point inside the room (with a margin kept from the walls)?
   R.inside = (x, z, margin = 0) => {
