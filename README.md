@@ -2,47 +2,62 @@
 
 Aevren as a ferrofluid orb in mixed reality. A static WebXR page: open it in the Quest browser and enter mixed reality.
 
-Build 7: the wrist. The floating dock sank into the bed when you sat on it, so the buttons now live on you.
+Build 8: the palm-press menu. The wrist bracer sank into the arm and lost the wrist too often, so the buttons now come
+when you call them and wait in the air in front of you.
 
-- The bracer (`src/wrist.js`): a ring of the orb's black goo round your left wrist (`?hand=right` for the right), two
-  centimetres toward the elbow from the wrist joint, slightly oval like a real wrist. With depth sensing on, your wrist
-  hides its far side, so it reads as worn. It follows the wrist rigidly; only the tracking's tremor is smoothed out
-  (a One Euro filter). While that wrist is not tracked, it is not there.
-- The bead on top opens and closes the display: tap it with the other hand's fingertip. It squashes and wobbles; it
-  takes one tap per touch (the finger has to go 4 cm away before it can tap again) and ignores a second tap within 0.6 s.
-- The display: gel that pours out of the ring along the back of your forearm through a narrow neck, springy, facing the
-  way the back of your hand faces, words running along the arm. Only the other hand presses it; the wearing hand's own
-  fingers never do. Its pages, with tabs at the far end:
-  - ORB: Talk, Pool, Shape, Come (the dock's buttons, same rules, smaller), and a watch face beside them: the time,
-    what Aevren is doing as a little drop of goo (it breathes, ripples while listening, three drops circle while it
-    thinks, it shakes with the voice), the link, and a drop of colour for each of the room's lights, on or off.
+- Call it (`src/menu.js`): hold your left hand open, palm toward your face, and press the middle of the palm with your
+  right thumb (the right index fingertip works too; `?hand=right` swaps the hands). A small bead of goo marks the spot
+  while the palm faces you and swells as the thumb comes. A drop leaves the orb, flies over in an arc and spreads into a
+  sheet of gel; press again and it gathers back into a drop and flies home into the orb.
+- The press: the other hand's thumb tip or index tip within 3.5 cm of the middle of the palm, between 1.2 cm under and
+  3.5 cm over its skin, the palm facing your eyes, for 50 ms. It re-arms only once that finger is 7 cm away, and
+  presses are at least 0.7 s apart. The back of the hand, a palm facing away, the same hand's own thumb and a hand
+  that is not tracked do nothing.
+- Where it opens: upright, 42 cm ahead of your eyes and 16 cm below them, level, facing you; lying back or on your
+  side, where you are looking, a little below the middle of your view, upright to your eyes. It stays where it opened:
+  it follows neither your arm nor your head. Open but out of sight or reach, a press brings it in front of you instead
+  of closing it.
+- Either hand's fingertip presses its gel buttons. The pages are build 7's, drawn 1.6 times larger, tabs at the left:
+  - ORB: Talk, Pool, Shape, Come, and a watch face beside them: the time, what Aevren is doing as a little drop of goo
+    (it breathes, ripples while listening, three drops circle while it thinks, it shakes with the voice), the link,
+    and a drop of colour for each of the room's lights, on or off.
   - READ: the whole last exchange, scrolled with two small gel buttons.
   - HOME: Aevren's room scenes, as the glasses pick them (calm, focused, playful; off, dim, warm, bright, regular light,
     back to normal). Hold a button about a third of a second; the result is said in a caption.
   - LAMPS: each allow-listed light, glowing its own colour while on. Hold one to switch it; Aevren asks first, here.
-  - ASK: when Aevren asks to use a tool, the display opens by itself on the question, the bead pulses amber, the orb
-    goes alert and a caption near it says the question is on your wrist. The build 6 rules stand: approve must be held
-    about a second, a tap sends nothing, nothing is remembered, key-like arguments are not shown, and a new question
-    disarms the buttons until they are let go of. Answered, it goes back to the page you were on.
-- Pages are a registry: `AEVREN_WRIST.addPage({ id, tab, order, buttons: [{ id, label, small, u, v, radius, hold }],
-  press(id), face(ctx2d, view), update(dt), enter(), leave() })` adds one and its tab; `AEVREN_WRIST.zone('face' |
-  'main' | 'body')` says where things fit, `setSheet()` shows a tall sheet of words through a window, `interrupt(id)` /
-  `release(id)` make a page take over (as the question does). `AEVREN_WRIST.on.press / toggle / page` are hooks for
-  others (sound). See `src/wrist-pages.js`, which builds the five pages that way.
+  - LIFE: how many creatures are in the room and in the screens; MARK teaches it a real screen the room setup does not
+    know (pinch one corner, then the opposite one).
+  - ASK: when Aevren asks to use a tool, the menu opens by itself in front of you on the question, its rim pulses
+    amber, the orb goes alert and a caption says the question is in front of you. The build 6 rules stand: approve
+    must be held about a second, a tap sends nothing, nothing is remembered, key-like arguments are not shown, and a new
+    question disarms the buttons until they are let go of. Answered, it goes back to the page you were on.
+- An upturned palm still calls the orb to rest on it, after half a second, and never while the other hand is going for
+  it, so a quick press for the menu does not bring the orb over.
+- Pages are a registry: `AEVREN_MENU.addPage({ id, tab, order, buttons: [{ id, label, small, u, v, radius, hold }],
+  press(id), face(ctx2d, view), update(dt), enter(), leave() })` adds one and its tab; `AEVREN_MENU.zone('face' |
+  'main' | 'body')` says where things fit (in page metres), `setSheet()` shows a tall sheet of words through a window,
+  `interrupt(id)` / `release(id)` make a page take over (as the question does). `AEVREN_MENU.on.press / toggle / page /
+  sound / gesture` are hooks for others (sound). See `src/wrist-pages.js`, which builds the six pages that way.
+  `AEVREN_WRIST` still names the menu, for consoles from build 7.
+- In the flat preview the menu floats at the top right; the Menu button or the M key puts it away and calls it back,
+  and the pointer presses its buttons.
+- What the menu may call (all existing routes, with this browser's sign-in, through `src/link.js` only):
+  `GET /api/home/overview`; `POST /api/glasses/scene {"n": 0..10}` (the same fixed list the glasses use; the Core
+  logs these as the glasses); `POST /api/home/lights/<light id>/action {"action": "on" | "off"}` (Aevren's approval
+  gate decides, as for its own light tools). Nothing else. Not on the menu: TV power or input, the laptop's windows
+  and media; those have no route a paired browser may use.
+
+Still from build 7:
+
 - Captions (`src/cards.js`) never cut off: the card grows to about nine lines in smaller type, then the words scroll,
   paced to the voice while Aevren speaks (`link.speech`) or to reading speed, never backward, and hold at the end. A
   note (Approved.) sits in a strip under the words instead of replacing them.
-- The room's light (`src/lights.js`, read-only): every 15 seconds, only while linked and the display is open, the page
-  reads Aevren's light overview. The fluid's highlights (orb, pools, buttons, bracer) take on the lit lights' colour, a
+- The room's light (`src/lights.js`, read-only): every 15 seconds, only while linked and the menu is open, the page
+  reads Aevren's light overview. The fluid's highlights (orb, pools, buttons, menu) take on the lit lights' colour, a
   little; plain white when unknown or unlinked.
 - Under the orb and every pool (`src/ground.js`): a soft contact shadow and a faint glow in the mood's colour, on the
   floor or the bed or table top, fading as it rises.
-- In the flat preview a translucent stand-in forearm wears the bracer: click the bead, click the gel buttons.
-- What the wrist may call (all existing routes, with this browser's sign-in, through `src/link.js` only):
-  `GET /api/home/overview`; `POST /api/glasses/scene {"n": 0..10}` (the same fixed list the glasses use; the Core
-  logs these as the glasses); `POST /api/home/lights/<light id>/action {"action": "on" | "off"}` (Aevren's approval
-  gate decides, as for its own light tools). Nothing else. Not on the wrist: TV power or input, the laptop's windows
-  and media; those have no route a paired browser may use.
+- Public domain sounds (`src/sound.js`, `sfx/`, credits in `sfx/CREDITS.md`), placed in the room around your head.
 
 Build 7: life. The colony's creatures live in the room now, not only around the orb, and the real screens are doors.
 
@@ -121,7 +136,6 @@ Build 4: the orb roams the room, knows the furniture and the screens, and real h
 
 On a desktop the page is a preview: the pointer is a fingertip, and the buttons switch state and mood.
 
-Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/wrist.js` (the bracer and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
+Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/menu.js` (the palm-press menu and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/sound.js` (sounds), `src/quest.js` (the headset as a place in Aevren's colony), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
 
-Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/cards.js` (captions), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
 Not yet: Aevren steering the orb's shape and travel itself, the device map (blink each light, point at it), immersive YouTube (handing a video to the headset's YouTube app). `AEVREN_HIVE.onMove` reports every move of a creature.
