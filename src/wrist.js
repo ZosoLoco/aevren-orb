@@ -5,8 +5,9 @@
 // its own gel buttons and draws its own face; a later build adds a page with W.addPage() and its tab appears by itself.
 //
 // The display, as a page sees it: u runs along the forearm the way you read (metres, 0 at the left end), v across it
-// toward the thumb (metres, 0 in the middle, up as you read). W.zone(name) gives the parts of it (u0, u1, v0, v1):
-// 'face' next to the ring, 'main' beyond it, 'body' both. The tab column sits at the far end and belongs to the wrist.
+// (metres, 0 in the middle, up as you read: away from you when you look at it like a watch). W.zone(name) gives the
+// parts of it (u0, u1, v0, v1): 'face' next to the ring, 'main' beyond it, 'body' both. The tab column sits at the far
+// end and belongs to the wrist.
 import * as THREE from '../vendor/three.module.js';
 import { GOO_SHADE, TINT, TINTED } from './orb.js?v=7';
 import { createPanel } from './soft.js?v=7';
