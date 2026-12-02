@@ -89,6 +89,8 @@ export function createHive(scene) {
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _qt = new THREE.Quaternion();
   const glass = createGlass(root);
   const emit = (event) => { if (H.onMove) { try { H.onMove(event); } catch (e) { console.error('hive onMove', e); } } };
+  H.onSound = null;                                                     // build 7: (name, position, options) for src/sound.js
+  const sfx = (name, at, opts) => { if (H.onSound) { try { H.onSound(name, at, opts); } catch (e) { /* sound is never worth a broken frame */ } } };
   const life = createLife(H, {
     ring: (pos, normal, size, seconds, strength) => glass.ring(pos, normal, size, seconds, strength),
     enter: (bug, bot, placed) => enter(bug, bot, placed),
@@ -220,11 +222,12 @@ export function createHive(scene) {
     bug.hop = { from: bug.pos.clone(), bot, t: 0 }; bug.where = 'hopping'; bug.hand = null; bug.placed = placed; bot.rider = bug;
     bug.stay = placed ? 1e9 : 35 + Math.random() * 55;          // one you placed stays until you take it out
     bug.task = ''; bug.leader = null; bug.on = 'air';
+    sfx('buzz', bug.pos, { volume: 0.55 });
     if (H.onMove) emit({ uid: bug.uid, into: bot.id, placed });
     return true;
   }
   function leaveUnit(bug) {
-    if (bug.bot) { bug.bot.rider = null; emit({ uid: bug.uid, outOf: bug.bot.id }); }
+    if (bug.bot) { bug.bot.rider = null; emit({ uid: bug.uid, outOf: bug.bot.id }); sfx('chitter', bug.pos, { volume: 0.5 }); }
     bug.bot = null; bug.where = 'free'; bug.placed = false;
   }
   const seatOf = (bot, out) => out.copy(bot.seat).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bot.heading).add(bot.pos).setY(H.floorY + bot.hover + bot.seat.y);
@@ -316,7 +319,7 @@ export function createHive(scene) {
     const P = { hand: h, sc, su: hit.su, sv: hit.sv, u: hit.u, v: hit.v, anchor: life.onGlass(sc, hit.su, hit.sv, 0.002, new THREE.Vector3()),
                 bug: null, state: 'pull', t: 0, wait: 0, hooked: false, done: false, strand: glass.strand(slot), from: new THREE.Vector3(), e: 0 };
     h.holdingBug = true; pulls.push(P);
-    glass.ring(P.anchor, I.nf, 0.05, 0.6, 0.7);
+    glass.ring(P.anchor, I.nf, 0.05, 0.6, 0.7); sfx('press', P.anchor, { volume: 0.5 });
     const hook = H.onPluck;
     if (typeof hook === 'function') {
       Promise.resolve().then(() => hook({ screen: sc, u: hit.u, v: hit.v })).then((rec) => resolvePull(P, rec), (e) => { console.error('hive onPluck', e); resolvePull(P, null); });
@@ -354,7 +357,7 @@ export function createHive(scene) {
       const d = _a.subVectors(h.pinchAt, P.anchor).length(); P.e = Math.min(1, d / SNAP);
       if (!held) {                                                        // let go too soon: it slips back into the glass
         P.state = 'back'; P.t = 0; P.from.copy(h.pinchAt); h.holdingBug = false;
-        glass.ring(P.anchor, nf, 0.04, 0.5, 0.6); return;
+        glass.ring(P.anchor, nf, 0.04, 0.5, 0.6); sfx('release', P.anchor, { volume: 0.6 }); return;
       }
       if (!P.bug) { P.wait += dt; if (P.wait > 3) resolvePull(P, null); }
       const bug = P.bug;
@@ -362,7 +365,7 @@ export function createHive(scene) {
         bug.pos.copy(h.pinchAt); bug.fx.scale = 0.22 + 0.78 * ease(P.e); bug.fx.hatch = Math.min(1, 0.1 + 1.1 * P.e);
         if (d >= SNAP) {                                                   // it comes free: the goo snaps, half back into the glass
           P.state = 'snap'; P.t = 0; bug.where = 'carried'; bug.hand = h; bug.pull = null; bug.fx.scale = 1; bug.fx.hatch = 1; h.holdingBug = true;
-          glass.ring(P.anchor, nf, 0.09, 0.8, 1); H.stats.plucks++;
+          glass.ring(P.anchor, nf, 0.09, 0.8, 1); H.stats.plucks++; sfx('pluck', h.pinchAt, { offset: 0.22 });
           glass.splash(_b.lerpVectors(P.anchor, h.pinchAt, 0.5), nf, 4);
           emit({ uid: bug.uid, outOf: P.sc.life.id, screen: P.sc, plucked: true });
         }

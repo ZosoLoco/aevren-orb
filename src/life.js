@@ -322,6 +322,7 @@ export function createLife(H, fx) {
     for (let i = 1; i < 12; i++) { const t = i / 12; c = Math.max(c, groundAt(F.from.x + (F.to.x - F.from.x) * t, F.from.z + (F.to.z - F.from.z) * t) + 0.1); }
     F.cruise = Math.min(c, ceilingY - 0.06);
     bug.mode = 'fly'; bug.on = 'air'; bug.task = bug.task || 'fly'; L.stats.flights++;
+    if (H.onSound) H.onSound('buzz', bug.pos, { volume: 0.4 });
   }
   function flyStep(bug, dt) {
     const F = bug.fl; F.t = Math.min(1, F.t + dt / F.dur);
@@ -383,6 +384,7 @@ export function createLife(H, fx) {
     bug.su = clamp(su, -I.hw + 0.01, I.hw - 0.01); bug.sv = clamp(sv, -I.hh + 0.01, I.hh - 0.01);
     const D = bug.dv; D.t = 0; D.placed = !!placed; D.second = false; D.from.copy(bug.pos);
     onGlass(sc, bug.su, bug.sv, 0, _v); fx.ring(_v, I.nf, 0.07, 0.9, 1);
+    if (H.onSound) H.onSound('dive', _v, { volume: 0.7 });
   };
   function diveStep(bug, dt) {
     const D = bug.dv, sc = bug.sc; D.t = Math.min(1, D.t + dt / 0.9);
@@ -401,6 +403,7 @@ export function createLife(H, fx) {
     bug.su = clamp(su, -I.xm, I.xm); bug.sv = clamp(sv, -I.hh + 0.02, I.hi);
     bug.dv.t = 0; bug.fx.scale = 0.08; bug.fx.hatch = 0.1; bug.fx.glass = 0; placeGlass(bug); bug.last.copy(bug.pos);
     onGlass(sc, bug.su, bug.sv, 0, _v); fx.ring(_v, I.nf, 0.1, 1.3, 1); L.stats.emerges++;
+    if (H.onSound) H.onSound('emerge', _v, { volume: 0.75 });
     fx.moved({ uid: bug.uid, outOf: I.id, screen: sc });
   };
   function emergeStep(bug, dt) {
@@ -692,6 +695,7 @@ export function createLife(H, fx) {
         if (bug.taps > 0 && H.time >= bug.tapAt) {
           bug.taps--; bug.tapAt = H.time + 0.4; L.stats.taps++;
           onGlass(bug.sc, bug.su, bug.sv + 0.012, 0, _v); fx.ring(_v, bug.sc.life.nf, 0.045, 0.75, 0.9);
+          if (H.onSound) H.onSound('bead', _v, { volume: 0.3, rate: 1.3 });
         }
         placeGlass(bug); break;
       case 'peer': fxx.glass = GLASS * 0.45; fxx.spot = Math.min(1, fxx.spot + dt * 2); placeGlass(bug); break;
@@ -750,6 +754,7 @@ export function createLife(H, fx) {
   function meet(a, b) {
     a.task = ''; b.task = ''; a.partner = b; b.partner = a; a.leader = null; b.leader = null;
     pause(a, 'meet', 1.6); pause(b, 'meet', 1.6); L.stats.meets++;
+    if (H.onSound) H.onSound('chitter', a.pos, { volume: 0.45 });
   }
   // One that can be greeted where it stands: walking, looking, resting, grooming, on watch or dozing; not one in the middle of something.
   function greetable(b) {

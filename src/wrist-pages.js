@@ -197,6 +197,44 @@ export function installPages(W, ctx) {
     },
   });
 
+  // ------------------------------------------------ LIFE (build 7): the colony in the room. MARK teaches it a real screen the
+  // room setup does not know (pinch one corner, then the opposite one); STOP gives up on that.
+  const hive = ctx.hive;
+  let lifeNote = '';
+  const lifeCounts = () => {
+    const bugs = hive ? hive.bugs : []; let inside = 0, held = 0;
+    for (const b of bugs) { if (b.where === 'within') inside++; else if (b.where === 'carried') held++; }
+    return { all: bugs.length, inside, held };
+  };
+  W.addPage({
+    id: 'life', tab: 'LIFE', order: 4,
+    buttons: [{ id: 'mark', label: 'MARK', small: 'SCREEN', u: W.u(0.1325), v: 0.0168, radius: 0.0105 },
+              { id: 'stop', label: 'STOP', u: W.u(0.1325), v: -0.0168, radius: 0.0105 }],
+    press(id) {
+      if (!hive) return;
+      if (id === 'mark' && !hive.marking) {
+        lifeNote = ''; W.redraw('life');
+        hive.startMarkScreen().then((sc) => { lifeNote = sc ? 'Screen marked. The bugs know it now.' : 'Not marked.'; caption.say('note', lifeNote, 4); W.redraw('life'); });
+      } else if (id === 'stop' && hive.marking) hive.cancelMarkScreen();
+    },
+    update(dt, page) {
+      const P = W.panel('life'), marking = !!(hive && hive.marking); P.enable('mark', !!hive && !marking); P.enable('stop', marking);
+      const c = lifeCounts(), key = `${marking ? hive.marking.note : ''}|${c.all}|${c.inside}|${c.held}|${lifeNote}|${ctx.room ? ctx.room.screens.length : 0}`;
+      if (page.key !== key) { page.key = key; page.dirty = true; }
+    },
+    face(g, v) {
+      const z = { u0: W.u(W.view.ringRight ? 0.108 : 0.02), u1: W.u(W.view.ringRight ? 0.02 : 0.108) };
+      const x = v.x(Math.min(z.u0, z.u1)), w = v.px(Math.abs(z.u1 - z.u0)), c = lifeCounts();
+      const lines = [{ text: 'Life', size: v.px(0.0085), weight: 650, gap: 2 },
+        { text: `${c.all - c.inside} in the room · ${c.inside} in screens` + (c.held ? ` · ${c.held} in your hand` : ''), size: v.px(0.0042), colour: DIM, gap: 4 },
+        { text: `Screens it knows: ${ctx.room ? ctx.room.screens.length : 0}`, size: v.px(0.0042), colour: DIM, gap: 6 }];
+      const note = hive && hive.marking ? hive.marking.note : lifeNote;
+      if (note) lines.push({ text: note, size: v.px(0.0044), colour: INK, gap: 4 });
+      lines.push({ text: 'Pinch a screen and pull to pluck one out.', size: v.px(0.0038), colour: DIM });
+      column(g, lines, x, v.y(0.0315), w, v.y(-0.034));
+    },
+  });
+
   // ------------------------------------------------ LAMPS: each allow-listed light on or off. Aevren asks first, on the wrist.
   const lampNote = { text: '', colour: DIM };
   let lampIds = '';

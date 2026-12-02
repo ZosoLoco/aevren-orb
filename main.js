@@ -44,6 +44,7 @@ scene.add(mesh);
 const orb = createBehaviour(uniforms);
 const hands = [newHand(), newHand()], NO_HANDS = [];
 const hive = createHive(scene);
+hive.rim = uniforms.uRim.value;                 // build 7: the screens' rings and the pluck's goo share the orb's mood colour
 const room = createRoom();
 const goo = createGoo(scene, uniforms);
 const caption = createCaption(scene);
@@ -164,7 +165,7 @@ const WEAR = new URLSearchParams(location.search).get('hand') === 'right' ? 'rig
 const wrist = createWrist(scene, uniforms.uRim, { side: WEAR });
 const standIn = createStandIn(scene, camera, WEAR);
 const lights = createLights(link);
-installPages(wrist, { link, caption, lights, orb, actions: { talk, pool, shape: nextShape, come }, answer });
+installPages(wrist, { link, caption, lights, orb, hive, room, actions: { talk, pool, shape: nextShape, come }, answer });
 const dock = wrist.panel('controls'), ask = wrist.panel('ask');            // the names build 6 gave them (console, checks)
 const ground = createGround(scene, uniforms.uRim);
 // Answering Aevren (the ASK page): approve was held, or deny was pressed. true or false, never remembered for next time.
@@ -180,6 +181,8 @@ wrist.on.toggle = (open) => { sound.play('bead', wristAt()); sound.play(open ? '
 // The headset as a place in the colony: it reports in while mixed reality runs; a creature plucked out of a screen
 // really leaves that screen, and one put into a screen goes there (hive.onPluck / onRelease, wired with the life work).
 const quest = createQuest((path, body, keepalive) => link.postCulture(body, keepalive));
+hive.onPluck = ({ screen, u, v }) => quest.pluck({ screen, u, v });     // null when the Core says no (or no headset): a local one comes out
+hive.onRelease = ({ screen, uid }) => quest.release({ screen, uid });
 window.addEventListener('pagehide', () => quest.stop());
 
 window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room; window.AEVREN_GOO = goo;   // so a console, or Aevren later, can drive them
@@ -324,7 +327,7 @@ renderer.setAnimationLoop((time, frame) => {
   } else if (!xr) { _eye.copy(camera.position); camera.getWorldDirection(_fwd); }
   const facing = (xr ? renderer.xr.getCamera() : camera).quaternion;
   sound.listen(_eye, _fwd, _earUp.set(0, 1, 0).applyQuaternion(facing));   // the listener is your head
-  hive.update(hands, orb.pos, _eye, dt, facing, room);                  // first, so a hand carrying a creature is known to be busy
+  hive.update(hands, orb.pos, _eye, dt, facing, room, orb.state);       // first, so a hand carrying a creature is known to be busy
 
   // ---- the wrist (build 7). In the room it is worn on the wrist of that hand and pressed only by the other one;
   // in the flat preview the stand-in forearm wears it and the pointer, or a test's hand, presses it.
