@@ -114,11 +114,19 @@ const vertexShader = /* glsl */`
   }
 `;
 
+// Build 7: the glossy highlights take on the colour of the room's lit lights (read from Aevren), subtly. One shared
+// uniform for everything made of the fluid; a shader opts in with TINTED as its defines and uTint: TINT in its
+// uniforms. A shader that includes GOO_SHADE without opting in keeps plain white highlights.
+export const TINT = { value: new THREE.Color(1, 1, 1) };
+export const TINTED = { GOO_TINT: 1 };
+
 // The look of the fluid, shared by everything made of it: the orb, its pools and drips, and the buttons.
 export const GOO_SHADE = /* glsl */`
-  vec3 gooShade(vec3 viewPos, vec3 rim, float glow, float tip) {
-    // Flat facet normals from screen derivatives: crisp on the spikes, cheap, no normal attribute to keep in step.
-    vec3 n = normalize(cross(dFdx(viewPos), dFdy(viewPos)));
+  #ifdef GOO_TINT
+  uniform vec3 uTint;
+  #endif
+  // n: the surface normal in view space. Broad smooth things (the wrist's gel) pass their own; see gooShade below.
+  vec3 gooShadeN(vec3 viewPos, vec3 n, vec3 rim, float glow, float tip) {
     vec3 v = normalize(-viewPos);
     if (dot(n, v) < 0.0) n = -n;
     float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -128,9 +136,17 @@ export const GOO_SHADE = /* glsl */`
     float fill = pow(max(dot(r, normalize(vec3(-0.7, 0.2, 0.6))), 0.0), 24.0) * 0.22;
     float strip = smoothstep(0.86, 0.97, r.y) * 0.35;
     vec3 col = vec3(0.012, 0.013, 0.016);                       // the fluid itself is almost black
+    #ifdef GOO_TINT
+    col += uTint * (key * 1.4 + fill + strip);
+    #else
     col += vec3(1.0) * (key * 1.4 + fill + strip);
+    #endif
     col += rim * (fres * (0.55 + glow) + tip * 0.10);
     return col;
+  }
+  vec3 gooShade(vec3 viewPos, vec3 rim, float glow, float tip) {
+    // Flat facet normals from screen derivatives: crisp on the spikes, cheap, no normal attribute to keep in step.
+    return gooShadeN(viewPos, normalize(cross(dFdx(viewPos), dFdy(viewPos))), rim, glow, tip);
   }
 `;
 
@@ -161,9 +177,9 @@ export function createOrb() {
     uTendril: { value: new THREE.Vector3() },
     uScale: { value: new THREE.Vector3(1, 1, 1) }, uSquare: { value: 0 }, uWaist: { value: 0 }, uTaper: { value: 0 },
     uLobe: { value: [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)] }, uLobeAmt: { value: 0 },
-    uRim: { value: MOODS.calm.clone() }, uGlow: { value: 0 },
+    uRim: { value: MOODS.calm.clone() }, uGlow: { value: 0 }, uTint: TINT,
   };
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms });
+  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, defines: TINTED });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;                                   // the shader moves vertices past the baked bounds
   return { mesh, uniforms };

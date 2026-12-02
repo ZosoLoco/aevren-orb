@@ -1,16 +1,21 @@
-// Aevren Orb, build 6. The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
+// Aevren Orb, build 7. The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
 // press is made of the same fluid (gel buttons that give under a fingertip), and the fluid itself can leave the
 // body: it splashes when poked, pools on the real surfaces of the room and runs off their edges.
-// On a desktop it runs as a preview where the pointer stands in for a hand.
+// Build 7: the buttons live on a goo bracer round your wrist (src/wrist.js), whose display also holds Aevren's
+// questions, the whole last exchange and the room's lights; captions never cut off; the room's light tints the fluid.
+// On a desktop it runs as a preview where the pointer stands in for a hand, and a stand-in forearm wears the bracer.
 import * as THREE from './vendor/three.module.js';
-import { createOrb, FORMS, RADIUS } from './src/orb.js?v=6';
-import { createBehaviour, newHand } from './src/behaviour.js?v=6';
-import { createHive } from './src/hive.js?v=6';
-import { createRoom } from './src/room.js?v=6';
-import { createGoo, V0 } from './src/goo.js?v=6';
-import { createPanel } from './src/soft.js?v=6';
-import { createCaption } from './src/cards.js?v=6';
-import { createLink } from './src/link.js?v=6';
+import { createOrb, FORMS, RADIUS, TINT } from './src/orb.js?v=7';
+import { createBehaviour, newHand } from './src/behaviour.js?v=7';
+import { createHive } from './src/hive.js?v=7';
+import { createRoom } from './src/room.js?v=7';
+import { createGoo, V0 } from './src/goo.js?v=7';
+import { createCaption } from './src/cards.js?v=7';
+import { createLink } from './src/link.js?v=7';
+import { createWrist, createStandIn } from './src/wrist.js?v=7';      // build 7: the wrist
+import { installPages, words } from './src/wrist-pages.js?v=7';
+import { createLights } from './src/lights.js?v=7';
+import { createGround } from './src/ground.js?v=7';
 
 const statusEl = document.getElementById('status');
 const linkEl = document.getElementById('link');
@@ -79,7 +84,12 @@ link = createLink({
   heard(text) { if (text.trim()) caption.say('you', text); },
   reply(text) { if (text.trim()) caption.say('aevren', text); },
   note(text) { caption.say('note', text); },
-  ask(request) { if (request && request.approval_id && !asks.some((a) => a.approval_id === request.approval_id)) { asks.push(request); showAsk(); mood(); } },
+  ask(request) {
+    if (!request || !request.approval_id || asks.some((a) => a.approval_id === request.approval_id)) return;
+    asks.push(request); showAsk(); mood();
+    caption.say('note', asks.length === 1 ? `${link.agent} asks to ${words(request.tool).toLowerCase()}. The question is on your wrist.`   // build 7: look at the wrist
+      : `${link.agent} has ${asks.length} questions waiting. They are on your wrist, oldest first.`, 8);
+  },
   answered(result) { const i = asks.findIndex((a) => a.approval_id === result.approval_id); if (i >= 0) { asks.splice(i, 1); showAsk(); mood(); } },
   link(on) { if (!on) { asks.length = 0; showAsk(); mood(); } linkLine(); },   // a card that cannot be answered is worse than none: Aevren sends what is still waiting when the link returns
 });
@@ -96,8 +106,9 @@ if (link.available) {
   pull(); setInterval(pull, 30000);
 }
 
-// ---------- what you press: a dock of gel buttons, and the card that asks before Aevren acts
-let pooling = null, dockJump = true, askJump = false, shownAsk = null, now = 0;
+// ---------- what you press: the wrist (build 7). The floating dock of build 6 sank into the bed when you sat on it;
+// the same gel buttons now sit on a goo bracer round your wrist, opened and closed by the bead on top of it.
+let pooling = null, now = 0;
 function talk() {
   if (!link.available) { caption.say('note', link.reason); return; }
   const p = link.phase;
@@ -133,51 +144,27 @@ function nextShape() {                           // through the shapes, then bac
   const i = formNames.indexOf(orb.form);
   if (!orb.free && i === formNames.length - 1) orb.setForm('free'); else orb.setForm(formNames[(i + 1) % formNames.length]);
 }
-const dock = createPanel(scene, uniforms.uRim, {
-  buttons: [{ id: 'talk', label: 'TALK' }, { id: 'pool', label: 'POOL' }, { id: 'shape', label: 'SHAPE' }, { id: 'come', label: 'COME' }],
-  onPress(id) {
-    if (id === 'talk') talk();
-    else if (id === 'pool') pool();
-    else if (id === 'shape') nextShape();
-    else if (id === 'come') { if (goo.mode !== 'whole') goo.gather(); pooling = null; orb.goTo('you'); dockJump = true; }
-  },
-});
-const ask = createPanel(scene, uniforms.uRim, {
-  card: true,
-  buttons: [{ id: 'deny', label: 'DENY', ink: 0xffb347, radius: 0.03 }, { id: 'approve', label: 'APPROVE', small: 'HOLD', hold: 0.9, radius: 0.034 }],
-  onPress(id) {
-    const request = asks.shift(); if (!request) return;
-    const sent = link.decide(request.approval_id, id === 'approve');      // true or false, never remembered for next time
-    caption.say('note', !sent ? 'The link to Aevren dropped. Nothing was sent.' : id === 'approve' ? 'Approved.' : 'Denied.', 4);
-    showAsk(); mood();
-  },
-});
-const SECRET = /token|key|secret|pass|auth|credential/i;
-function words(name) { const t = String(name || 'something').replace(/[_.]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); }
-function showAsk() {
-  const request = asks[0];
-  if (!request) { shownAsk = null; ask.hide(); dock.show(); return; }
-  const lines = [{ text: `${link.agent} asks to` + (asks.length > 1 ? `   (${asks.length - 1} more waiting)` : ''), size: 28, colour: 'rgba(190, 225, 210, 0.8)' },
-    { text: words(request.tool), size: 46, weight: 700 }];
-  const args = request.arguments && typeof request.arguments === 'object' ? Object.entries(request.arguments) : [];
-  let shown = 0;
-  for (const [key, value] of args) {
-    if (shown >= 3 || SECRET.test(key) || value === null || value === undefined) continue;
-    let text = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    if (text.length > 40) text = text.slice(0, 38) + '…';
-    lines.push({ text: `${words(key).toLowerCase()}: ${text}`, size: 27, colour: '#bfead8' }); shown++;
-  }
-  const hidden = args.length - shown, risk = request.risk ? `Risk: ${words(request.risk).toLowerCase()}` : '';
-  if (risk || hidden > 0) lines.push({ text: [risk, hidden > 0 ? `${hidden} more not shown` : ''].filter(Boolean).join('   ·   '), size: 25, colour: '#ffcf8a' });
-  ask.setCard(lines); dock.hide();
-  if (shownAsk !== request.approval_id) {        // a new request: the buttons go dead for a moment and must be let go of first,
-    shownAsk = request.approval_id; ask.hide(); ask.show(); askJump = true;   // so the press that answered the last one cannot answer this one
-  }
+function come() { if (goo.mode !== 'whole') goo.gather(); pooling = null; orb.goTo('you'); }
+// The wrist: worn on the left wrist, or the right with ?hand=right. In the flat preview a stand-in forearm wears it.
+const WEAR = new URLSearchParams(location.search).get('hand') === 'right' ? 'right' : 'left';
+const wrist = createWrist(scene, uniforms.uRim, { side: WEAR });
+const standIn = createStandIn(scene, camera, WEAR);
+const lights = createLights(link);
+installPages(wrist, { link, caption, lights, orb, actions: { talk, pool, shape: nextShape, come }, answer });
+const dock = wrist.panel('controls'), ask = wrist.panel('ask');            // the names build 6 gave them (console, checks)
+const ground = createGround(scene, uniforms.uRim);
+// Answering Aevren (the ASK page): approve was held, or deny was pressed. true or false, never remembered for next time.
+function answer(approve) {
+  const request = asks.shift(); if (!request) return;
+  const sent = link.decide(request.approval_id, approve === true);
+  caption.say('note', !sent ? 'The link to Aevren dropped. Nothing was sent.' : approve ? 'Approved.' : 'Denied.', 4);
+  showAsk(); mood();
 }
-dock.show();
+function showAsk() { wrist.ask(asks[0] || null, Math.max(0, asks.length - 1)); }
 
 window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room; window.AEVREN_GOO = goo;   // so a console, or Aevren later, can drive them
 window.AEVREN_LINK = link; window.AEVREN_DOCK = dock; window.AEVREN_ASK = ask; window.AEVREN_CAPTION = caption; window.AEVREN_HANDS = hands;
+window.AEVREN_WRIST = wrist; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_STANDIN = standIn; window.AEVREN_TINT = TINT;
 
 // ---------- preview: the pointer is a fingertip on a plane through the orb
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.7),
@@ -196,10 +183,9 @@ window.addEventListener('pointermove', (e) => pointer(e));
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (renderer.xr.isPresenting) return;
   pointer(e);                                                             // aim first, then see what is under the pointer
-  const onDock = dock.pointer(ray.ray, true), onAsk = ask.pointer(ray.ray, true);
-  if (!onDock && !onAsk) pointer(e, true);                                // on a gel button it is a press, not a pinch at the orb
+  if (!wrist.pointer(ray.ray, true)) pointer(e, true);                    // on the wrist it is a press (or the bead), not a pinch at the orb
 });
-window.addEventListener('pointerup', (e) => { dock.pointer(ray.ray, false); ask.pointer(ray.ray, false); pointer(e, false); });
+window.addEventListener('pointerup', (e) => { wrist.pointer(ray.ray, false); pointer(e, false); });
 for (const b of document.querySelectorAll('[data-state]')) b.addEventListener('click', () => orb.setState(b.dataset.state));
 document.querySelector('[data-mood]').addEventListener('click', () => orb.nextMood());
 document.querySelector('[data-form="next"]').addEventListener('click', () => orb.setForm(formNames[(formNames.indexOf(orb.form) + 1) % formNames.length]));
@@ -217,16 +203,22 @@ function joint(frame, hand, name, space, out) {
   const pose = frame.getJointPose(j, space); if (!pose) return false;
   out.set(pose.transform.position.x, pose.transform.position.y, pose.transform.position.z); return true;
 }
+const _k1 = new THREE.Vector3(), _k2 = new THREE.Vector3();
 function readHand(frame, source, space, h) {
   const hand = source.hand;
   const ok = joint(frame, hand, 'wrist', space, _v) && joint(frame, hand, 'index-finger-metacarpal', space, _w) &&
              joint(frame, hand, 'pinky-finger-metacarpal', space, _x) && joint(frame, hand, 'middle-finger-phalanx-proximal', space, h.palm) &&
              joint(frame, hand, 'index-finger-tip', space, h.tip);
-  h.seen = ok; if (!ok) return;
+  h.seen = ok; h.side = source.handedness || ''; if (!ok) return;
+  // build 7, for the wrist bracer: the wrist joint, toward the fingers, toward the thumb (across the knuckles)
+  h.wrist.copy(_v); h.toward.subVectors(h.palm, _v).normalize();
+  if (joint(frame, hand, 'index-finger-phalanx-proximal', space, _k1) && joint(frame, hand, 'pinky-finger-phalanx-proximal', space, _k2)) h.thumb.subVectors(_k1, _k2).normalize();
+  else h.thumb.subVectors(_w, _x).normalize();
   h.palm.add(_v).multiplyScalar(0.5);                                   // the middle of the palm
   // Palm normal from the wrist and the two outer knuckles; the two hands wind opposite ways.
   h.normal.subVectors(_w, _v).cross(_x.sub(_v)).normalize();
   if (source.handedness === 'left') h.normal.negate();
+  h.back.copy(h.normal).negate();                                       // build 7: the back of the hand, the way a watch face looks
   h.pinch = joint(frame, hand, 'thumb-tip', space, _v) && _v.distanceTo(h.tip) < 0.022;
   if (h.pinch) h.pinchAt.addVectors(_v, h.tip).multiplyScalar(0.5);
 }
@@ -248,12 +240,12 @@ async function enterXR() {
     scene.background = null; uiEl.classList.add('hidden'); previewRoom.visible = false; placed = false;
     hive.floorY = 0;                                                    // the real floor
     room.known = false; room.outline = null; room.obstacles = []; room.screens = []; room.stamp = ''; room.firstSeen = 0; room.asked = false;
-    goo.reset(); pooling = null; dockJump = true; askJump = true; own.until = 0; own.dwell = 0;
+    goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = false; own.until = 0; own.dwell = 0;
     for (const h of hands) h.seen = false;
     if (!link.available) caption.say('note', `${link.reason} Talking is off here.`, 9);
     session.addEventListener('end', () => {
       scene.background = PREVIEW_BG; uiEl.classList.remove('hidden'); enterBtn.disabled = false;
-      goo.reset(); pooling = null; dockJump = true; askJump = true; own.until = 0;
+      goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = true; own.until = 0;
     });
   } catch (err) {
     statusEl.textContent = `Could not start mixed reality: ${err.message}`; enterBtn.disabled = false;
@@ -261,7 +253,7 @@ async function enterXR() {
 }
 if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
-    if (ok) { enterBtn.disabled = false; statusEl.textContent = 'Headset ready. Inside, press the gel buttons with a fingertip: Talk, Pool, Shape, Come. Poke the orb and it splashes. Offer an open palm and it settles on it.'; }
+    if (ok) { enterBtn.disabled = false; statusEl.textContent = 'Headset ready. Inside, look at your left wrist: tap the bead on the goo bracer with your other hand to open or close it, and press its gel buttons with a fingertip. Poke the orb and it splashes. Offer an open palm and it settles on it.'; }
   }).catch(() => {});
 }
 enterBtn.addEventListener('click', () => { if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
@@ -270,8 +262,6 @@ enterBtn.addEventListener('click', () => { if (link.available) link.wake(); ente
 const UP = new THREE.Vector3(0, 1, 0);
 let pokes = 0, wasMode = 'whole', lastTime = null;
 const _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _vel = new THREE.Vector3(), _aim = new THREE.Vector3();
-const lowest = (x, z) => (room.known ? room.heightOver(x, z, 0.12) + 0.05 : -1e9);     // they rest on a desk, never in it
-const dockAt = { ahead: 0.42, below: 0.33, jump: false, lowest }, askAt = { ahead: 0.38, below: 0.47, jump: false, lowest };
 function splash() {                                                     // poked: a few blobs fly off the far side
   if (goo.orbVol < 0.5 * V0) return;                                    // it keeps at least half of itself
   _dir.subVectors(orb.pos, orb.pokeFrom); if (_dir.lengthSq() < 1e-8) _dir.set(0, 0, -1); _dir.normalize();
@@ -310,20 +300,21 @@ renderer.setAnimationLoop((time, frame) => {
   const facing = (xr ? renderer.xr.getCamera() : camera).quaternion;
   hive.update(hands, orb.pos, _eye, dt, facing, room);                  // first, so a hand carrying a creature is known to be busy
 
-  // ---- the things you press. In the room they sit under the orb, within reach; the card that asks sits lower, so
-  // it does not cover the orb. On the flat page they stand to one side, clear of the orb and of the page's own buttons.
-  if (located) {
-    if (xr) { _aim.copy(_fwd); dockAt.ahead = 0.42; dockAt.below = 0.33; askAt.ahead = 0.38; askAt.below = 0.47; }
-    else { _aim.copy(_fwd).applyAxisAngle(UP, 0.38); dockAt.ahead = 0.85; dockAt.below = 0.26; askAt.ahead = 0.85; askAt.below = 0.34; }
-    dockAt.jump = dockJump; askAt.jump = askJump; dockJump = askJump = false;
-    dock.follow(_eye, _aim, dt, dockAt); ask.follow(_eye, _aim, dt, askAt);
-  }
+  // ---- the wrist (build 7). In the room it is worn on the wrist of that hand and pressed only by the other one;
+  // in the flat preview the stand-in forearm wears it and the pointer, or a test's hand, presses it.
+  const byHands = xr || wrist.useHands;
+  const wearer = byHands ? hands.find((h) => h.seen && h.side === WEAR) || null : standIn.hand;
+  const others = byHands ? hands.filter((h) => h !== wearer && h.seen && h.side !== WEAR) : hands;
+  standIn.group.visible = !byHands;
   const phase = link.phase;
   dock.label('talk', !link.available ? 'NO LINK' : phase === 'listening' ? 'SEND' : phase === 'speaking' ? 'HUSH' : phase === 'arming' || phase === 'thinking' ? '...' : 'TALK');
   dock.enable('talk', link.available);
   dock.label('pool', goo.mode === 'whole' && !pooling ? 'POOL' : 'GATHER');
   dock.label('shape', 'SHAPE', orb.free ? '' : orb.form.toUpperCase());
-  dock.update(hands, dt); ask.update(hands, dt);
+  wrist.waiting = asks.length > 0;
+  wrist.update(dt, { wearer, others, phase: link.available ? phase : orb.state, level: link.level });
+  lights.update(dt, link.available && link.connected && wrist.open);
+  TINT.value.copy(lights.tint);                                         // the room's light on the fluid's highlights
 
   // ---- the fluid outside the body
   const roaming = xr || PREVIEW_ROAM, idle = orb.state === 'idle';
@@ -358,7 +349,8 @@ renderer.setAnimationLoop((time, frame) => {
   const level = link.sample(); orb.voice = phase === 'speaking' ? level : 0;
   link.place(orb.pos, _eye, _fwd);
   if (phase === 'speaking' && caption.lines.length) caption.until = Math.max(caption.until, caption.time + 2);   // the words stay up while it speaks them
-  caption.update(dt, orb.pos, facing, goo.scale);
+  caption.update(dt, orb.pos, facing, goo.scale, phase === 'speaking' ? link.speech : null);
+  ground.update(dt, { orbPos: orb.pos, scale: goo.scale, pools: goo.pools, room, floorY: hive.floorY, voice: orb.voice });   // build 7: shadow and glow under it
 
   frameScreens();
   for (const line of screenFrames.children) {

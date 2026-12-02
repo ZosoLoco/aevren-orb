@@ -1,7 +1,7 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=6';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=7';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it
@@ -9,9 +9,12 @@ const POKE = RADIUS * 1.05;         // a fingertip inside this is a poke
 const PINCH_GRAB = RADIUS * 1.9;    // a pinch this close to the surface takes hold of a thread
 const TENDRIL_MAX = 0.42;
 
+// normal is the palm's own normal (out of the palm). Build 7 adds what the wrist bracer needs: the wrist joint, the
+// direction from it toward the fingers, the back-of-hand normal, the direction toward the thumb, and which hand it is.
 export function newHand() {
   return { seen: false, palm: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0), tip: new THREE.Vector3(),
-           pinch: false, pinchAt: new THREE.Vector3() };
+           pinch: false, pinchAt: new THREE.Vector3(),
+           wrist: new THREE.Vector3(), toward: new THREE.Vector3(0, 0, -1), back: new THREE.Vector3(0, -1, 0), thumb: new THREE.Vector3(-1, 0, 0), side: '' };
 }
 
 export function createBehaviour(uniforms) {
