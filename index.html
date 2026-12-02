@@ -4,37 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aevren Orb</title>
-<style>
-  html, body { margin: 0; height: 100%; background: #050705; color: #cfe; font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
-  canvas { display: block; }
-  #ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 22px 22px; pointer-events: none;
-        background: linear-gradient(transparent, rgba(0,0,0,.72)); }
-  #ui > * { pointer-events: auto; }
-  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: .02em; }
-  h1 small { font-size: .5em; opacity: .55; margin-left: .5em; }
-  #status { opacity: .8; margin: 0 0 10px; max-width: 62ch; }
-  button { font: inherit; color: #06120a; background: #7dffb0; border: 0; border-radius: 10px; padding: 10px 16px; margin: 0 8px 6px 0; cursor: pointer; }
-  button.ghost { background: transparent; color: #9fd; border: 1px solid #3a5; }
-  button[disabled] { opacity: .4; cursor: default; }
-</style>
-<script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
-</script>
+<link rel="stylesheet" href="./orb.css?v=6">
 </head>
 <body>
 <div id="ui">
-  <h1>Aevren Orb <small>build 5</small></h1>
-  <p id="status">Preview. Move the pointer near the orb. Drag a glowing creature onto a unit to put it inside. Open this page in the Quest browser for the real thing.</p>
-  <button id="enter" disabled>Enter mixed reality</button>
-  <button class="ghost" data-state="idle">idle</button>
-  <button class="ghost" data-state="listening">listening</button>
-  <button class="ghost" data-state="thinking">thinking</button>
-  <button class="ghost" data-state="speaking">speaking</button>
-  <button class="ghost" data-mood="next">mood</button>
-  <button class="ghost" data-form="next">shape</button>
-  <button class="ghost" data-form="free">its choice</button>
+  <h1>Aevren Orb <small>build 6</small></h1>
+  <p id="status">Preview. Move the pointer near the orb, press the gel buttons, drag a glowing creature onto a unit. Open this page in the Quest browser for the real thing.</p>
+  <p id="link" class="dim">Checking the link to Aevren.</p>
+  <div class="row">
+    <button id="enter" disabled>Enter mixed reality</button>
+    <button id="voice" class="ghost">Turn on voice</button>
+  </div>
+  <div class="row small">
+    <button class="ghost" data-state="idle">idle</button>
+    <button class="ghost" data-state="listening">listening</button>
+    <button class="ghost" data-state="thinking">thinking</button>
+    <button class="ghost" data-state="speaking">speaking</button>
+    <button class="ghost" data-mood="next">mood</button>
+    <button class="ghost" data-form="next">shape</button>
+    <button class="ghost" data-form="free">its choice</button>
+  </div>
 </div>
-<script src="./vendor/aevren-colony.js?v=5"></script>
-<script type="module" src="./main.js?v=5"></script>
+<script src="./vendor/aevren-colony.js?v=6"></script>
+<script type="module" src="./main.js?v=6"></script>
 </body>
 </html>

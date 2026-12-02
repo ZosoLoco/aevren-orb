@@ -1,8 +1,8 @@
 // The hive in the room: simulated HIVE units, and the colony's creatures that can live inside them.
 // A creature gets into a unit two ways: you pinch it and drop it in, or it decides to go by itself.
-// The creatures here are stand-ins until the link to Aevren's real colony is in; setColony() swaps them.
-import * as THREE from 'three';
-import { SAMPLE_COLONY } from './colony-sample.js?v=5';
+// The creatures here are stand-ins until the link to Aevren's real colony answers; syncColony() brings the real ones in.
+import * as THREE from '../vendor/three.module.js';
+import { SAMPLE_COLONY } from './colony-sample.js?v=6';
 
 // How each of the colony's four species drives a unit it lives in. Their look is not decided here: every creature
 // is drawn by the same code the TVs use (vendor/aevren-colony.js), from its own record.
@@ -102,6 +102,33 @@ export function createHive(scene) {
     for (const m of list) if (m && HABITS[m.species] && (!CO || CO.kindOf(m) !== 'microbe')) addBug(m);
   };
   H.setColony(SAMPLE_COLONY);
+
+  // Bring the colony in line with the Core's records without disturbing who is already here: a creature still in
+  // the list keeps its place and whatever it is doing, one that is gone leaves, a new one appears at origin.
+  // Only the bugs are taken, and at most CAP of them, spread across the species, so the headset keeps its frame rate.
+  const CAP = 14;
+  H.syncColony = (list, origin) => {
+    const bugs = (list || []).filter((m) => m && HABITS[m.species] && (!CO || CO.kindOf(m) !== 'microbe'));
+    const here = new Set(H.bugs.map((b) => b.uid)), want = new Map(), count = {}, waiting = {};
+    for (const m of bugs) if (here.has(m.uid) && want.size < CAP && !want.has(m.uid)) { want.set(m.uid, m); count[m.species] = (count[m.species] || 0) + 1; }
+    for (const m of bugs) if (!want.has(m.uid)) (waiting[m.species] = waiting[m.species] || []).push(m);
+    while (want.size < CAP) {                                           // the species with the fewest here goes next
+      let pick = null;
+      for (const s of Object.keys(waiting)) if (waiting[s].length && (pick === null || (count[s] || 0) < (count[pick] || 0))) pick = s;
+      if (pick === null) break;
+      const m = waiting[pick].shift(); want.set(m.uid, m); count[pick] = (count[pick] || 0) + 1;
+    }
+    for (let i = H.bugs.length - 1; i >= 0; i--) {
+      const b = H.bugs[i];
+      if (want.has(b.uid)) { b.record = want.get(b.uid); want.delete(b.uid); continue; }
+      if (b.bot && b.bot.rider === b) b.bot.rider = null;
+      if (b.hop && b.hop.bot.rider === b) b.hop.bot.rider = null;
+      if (b.hand) b.hand.holdingBug = false;
+      root.remove(b.mesh); b.tex.dispose(); b.mesh.material.dispose(); b.mesh.geometry.dispose(); H.bugs.splice(i, 1);
+    }
+    for (const m of want.values()) { const b = addBug(m); if (origin) { b.pos.copy(origin); b.last.copy(origin); } }
+    return H.bugs.length;
+  };
 
   function enter(bug, bot, placed) {
     if (bot.rider) return false;

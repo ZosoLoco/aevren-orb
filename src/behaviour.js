@@ -1,7 +1,7 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
-import * as THREE from 'three';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=5';
+import * as THREE from '../vendor/three.module.js';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=6';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it
@@ -29,6 +29,7 @@ export function createBehaviour(uniforms) {
     form: 'orb',                                   // the shape it is heading for
     free: true,                                    // true: it chooses its own shapes; false: it holds the one it was given
     nextShift: 6,
+    pokes: 0, pokeFrom: new THREE.Vector3(),       // how many times it has been poked, and from where last
   };
   const shape = { scale: new THREE.Vector3(1, 1, 1), square: 0, waist: 0, taper: 0, lobes: 0, spikes: 1 };
   // What it tends to become in each state when left to itself. It still wanders off these.
@@ -56,6 +57,7 @@ export function createBehaviour(uniforms) {
       return _dest.copy(sc.center).addScaledVector(sc.normal, side * 0.32);
     }
     if (B.place === 'perch' && B.visiting) { const o = B.visiting; return _dest.set((o.minX + o.maxX) / 2, o.top + 0.28, (o.minZ + o.maxZ) / 2); }
+    if (B.place === 'spot' && B.visiting) return _dest.copy(B.visiting);                              // a point it was sent to
     return _dest.copy(eye).addScaledVector(_eyeFwd, 0.65).setY(eye.y - 0.28);                      // by you
   }
   function choosePlace(room) {
@@ -65,7 +67,7 @@ export function createBehaviour(uniforms) {
     else if (B.place === 'you' && seats.length && roll < 0.8) { B.place = 'perch'; B.visiting = seats[Math.floor(Math.random() * seats.length)]; B.placeUntil = B.time + 12 + Math.random() * 12; }
     else { B.place = 'you'; B.visiting = null; B.placeUntil = B.time + 16 + Math.random() * 20; }
   }
-  B.goTo = (place, thing) => { B.place = place; B.visiting = thing || null; B.placeUntil = B.time + 30; };   // for Aevren, later
+  B.goTo = (place, thing, seconds) => { B.place = place; B.visiting = thing || null; B.placeUntil = B.time + (seconds || 30); };
 
   B.placeInFrontOf = (eye, forward) => {
     B.home.copy(eye).addScaledVector(_a.copy(forward).setY(0).normalize(), 0.65); B.home.y = eye.y - 0.28;
@@ -131,6 +133,7 @@ export function createBehaviour(uniforms) {
       if (!B.held && h.pinch && !h.holdingBug && h.pinchAt.distanceTo(B.pos) < PINCH_GRAB) B.held = h;   // a hand carrying a creature is busy
       if (h !== B.held && h !== B.resting && h.tip.distanceTo(B.pos) < POKE && B.flinch < 0.2) {
         B.flinch = 1;                                                   // poked: shrink, jump back, reform
+        B.pokes++; B.pokeFrom.copy(h.tip);                               // others may want to know (it splashes)
         B.vel.addScaledVector(_a.subVectors(B.pos, h.tip).normalize(), 0.9);
       }
     }

@@ -1,7 +1,7 @@
 // The orb: a ferrofluid body. Black, glossy, and it raises spikes along invisible field lines.
 // Everything that moves is done in the vertex shader from a handful of uniforms, so the headset
 // only ever uploads a few numbers per frame.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 export const RADIUS = 0.085;            // metres: a grapefruit
 const SPIKES = 220;                     // spike sites on the sphere
@@ -114,16 +114,12 @@ const vertexShader = /* glsl */`
   }
 `;
 
-const fragmentShader = /* glsl */`
-  uniform vec3 uRim;            // mood colour
-  uniform float uGlow;
-  varying vec3 vView;
-  varying float vTip;
-
-  void main() {
+// The look of the fluid, shared by everything made of it: the orb, its pools and drips, and the buttons.
+export const GOO_SHADE = /* glsl */`
+  vec3 gooShade(vec3 viewPos, vec3 rim, float glow, float tip) {
     // Flat facet normals from screen derivatives: crisp on the spikes, cheap, no normal attribute to keep in step.
-    vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
-    vec3 v = normalize(-vView);
+    vec3 n = normalize(cross(dFdx(viewPos), dFdy(viewPos)));
+    vec3 v = normalize(-viewPos);
     if (dot(n, v) < 0.0) n = -n;
     float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
     // Three fixed lights in view space stand in for a room: a key, a soft fill, a strip from above.
@@ -133,9 +129,18 @@ const fragmentShader = /* glsl */`
     float strip = smoothstep(0.86, 0.97, r.y) * 0.35;
     vec3 col = vec3(0.012, 0.013, 0.016);                       // the fluid itself is almost black
     col += vec3(1.0) * (key * 1.4 + fill + strip);
-    col += uRim * (fres * (0.55 + uGlow) + vTip * 0.10);
-    gl_FragColor = vec4(col, 1.0);
+    col += rim * (fres * (0.55 + glow) + tip * 0.10);
+    return col;
   }
+`;
+
+const fragmentShader = /* glsl */`
+  uniform vec3 uRim;            // mood colour
+  uniform float uGlow;
+  varying vec3 vView;
+  varying float vTip;
+  ${GOO_SHADE}
+  void main() { gl_FragColor = vec4(gooShade(vView, uRim, uGlow, vTip), 1.0); }
 `;
 
 export const MOODS = {

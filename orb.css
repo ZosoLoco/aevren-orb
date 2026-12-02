@@ -1,0 +1,18 @@
+/* Aevren Orb, flat page. Kept in its own file: Aevren's pages allow no inline styles or scripts. */
+html, body { margin: 0; height: 100%; background: #050705; color: #cfe; font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+canvas { display: block; }
+#ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 22px 20px; pointer-events: none;
+      background: linear-gradient(transparent, rgba(0, 0, 0, .78)); }
+#ui > * { pointer-events: auto; }
+#ui.hidden { display: none; }
+h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: .02em; }
+h1 small { font-size: .5em; opacity: .55; margin-left: .5em; }
+#status { opacity: .85; margin: 0 0 4px; max-width: 68ch; }
+#link { margin: 0 0 10px; max-width: 68ch; }
+#link.on { color: #7dffb0; }
+.dim { opacity: .65; }
+.row { margin: 0 0 4px; }
+button { font: inherit; color: #06120a; background: #7dffb0; border: 0; border-radius: 10px; padding: 10px 16px; margin: 0 8px 6px 0; cursor: pointer; }
+button.ghost { background: transparent; color: #9fd; border: 1px solid #3a5; }
+button[disabled] { opacity: .4; cursor: default; }
+.row.small button { padding: 5px 10px; font-size: 13px; border-radius: 8px; margin-right: 6px; }

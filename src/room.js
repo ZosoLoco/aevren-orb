@@ -1,7 +1,7 @@
 // The room, as the headset describes it: the floor, the walls, the furniture and the screens.
 // Everything that moves asks this module where it may go, so nothing drives through a bed or out through a wall.
 // Only shapes and labels are kept (boxes, outlines, heights). No camera image is read here.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.js';
 
 const FURNITURE = new Set(['bed', 'couch', 'table', 'storage', 'shelf', 'plant', 'lamp', 'other']);
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
