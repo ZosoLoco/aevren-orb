@@ -3,7 +3,7 @@ html, body { margin: 0; height: 100%; background: #050705; color: #cfe; font: 15
 canvas { display: block; }
 #ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 22px 20px; pointer-events: none;
       background: linear-gradient(transparent, rgba(0, 0, 0, .78)); }
-#ui > * { pointer-events: auto; }
+#ui .row { pointer-events: auto; }   /* only the buttons take the pointer: the words let it through to the wrist */
 #ui.hidden { display: none; }
 h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: .02em; }
 h1 small { font-size: .5em; opacity: .55; margin-left: .5em; }

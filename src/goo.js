@@ -2,7 +2,7 @@
 // whatever it lies on, runs off the edge of a table onto the floor, and can be called back.
 // The amount is conserved: what lies in a pool is missing from the orb, and returns to it.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS, GOO_SHADE } from './orb.js?v=6';
+import { RADIUS, GOO_SHADE, TINT, TINTED } from './orb.js?v=7';
 
 export const V0 = (4 / 3) * Math.PI * RADIUS ** 3;      // the orb's whole volume in cubic metres (about 2.6 litres)
 const N = 24;                                            // directions in which the edge of a pool is tracked
@@ -103,8 +103,8 @@ export function createGoo(scene, orbUniforms) {
   const rim = orbUniforms.uRim, time = { value: 0 };     // the pools share the orb's mood colour, live
   const geometry = poolGeometry();
   const dropGeometry = new THREE.SphereGeometry(1, 18, 12);
-  const plain = (bias) => new THREE.ShaderMaterial({ vertexShader: plainVertex, fragmentShader: gooFragment,
-    uniforms: { uRim: rim, uGlow: { value: 0.15 }, uBias: { value: bias } } });
+  const plain = (bias) => new THREE.ShaderMaterial({ vertexShader: plainVertex, fragmentShader: gooFragment, defines: TINTED,
+    uniforms: { uRim: rim, uGlow: { value: 0.15 }, uBias: { value: bias }, uTint: TINT } });
   const dropMaterial = plain(0);
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 6, true), plain(0)); stream.visible = false; stream.frustumCulled = false; root.add(stream);
   const _a = new THREE.Vector3();
@@ -112,8 +112,8 @@ export function createGoo(scene, orbUniforms) {
   function makePool(x, y, z, box, vol, life) {
     const uniforms = { uRad: { value: new Float32Array(N).fill(0.006) }, uThick: { value: 0.008 }, uTime: time, uSeed: { value: Math.random() * 40 },
       uVoice: { value: 0 }, uFinger: { value: [new THREE.Vector3(9, 9, 9), new THREE.Vector3(9, 9, 9)] }, uRipple: { value: new THREE.Vector4(0, 0, 99, 0) },
-      uRim: rim, uGlow: { value: 0.1 } };
-    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: poolVertex, fragmentShader: gooFragment, uniforms }));
+      uRim: rim, uGlow: { value: 0.1 }, uTint: TINT };
+    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: poolVertex, fragmentShader: gooFragment, uniforms, defines: TINTED }));
     mesh.frustumCulled = false; mesh.position.set(x, y + 0.0015, z); root.add(mesh);
     const lean = new Float32Array(N), p1 = Math.random() * 6.28, p2 = Math.random() * 6.28;          // no pool is a perfect circle
     for (let i = 0; i < N; i++) lean[i] = 1 + 0.13 * Math.sin(i * STEP * 2 + p1) + 0.08 * Math.sin(i * STEP * 3 + p2);

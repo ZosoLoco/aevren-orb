@@ -204,6 +204,30 @@ export function createLink(on = {}) {
       return Array.isArray(world.microbes) ? world.microbes : null;
     } catch (e) { return null; }
   };
+  // ---------------- the room (build 7): read and set only through Aevren's own routes, with this browser's sign-in.
+  // Nothing else can be asked for: one path may be read, two kinds of request sent, each checked here first.
+  const READS = new Set(['/api/home/overview']);
+  L.getJson = async (path) => {
+    if (!L.available || !READS.has(path)) return null;
+    try {
+      const response = await fetch(path, { cache: 'no-store', headers: { 'X-Local-Agent-Dashboard-Token': token } });
+      return response.status === 200 ? await response.json() : null;
+    } catch (e) { return null; }
+  };
+  async function post(path, body) {                                  // { ok, status, data, detail }; never throws
+    try {
+      const response = await fetch(path, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Local-Agent-Dashboard-Token': token }, body: JSON.stringify(body) });
+      let data = null; try { data = await response.json(); } catch (e) { /* no body */ }
+      return { ok: response.ok, status: response.status, data, detail: data && typeof data.detail === 'string' ? data.detail : '' };
+    } catch (e) { return { ok: false, status: 0, data: null, detail: '' }; }
+  }
+  // One of Aevren's fixed room choices, by position in the same list the glasses use: 0 back to normal, 1 to 4 the
+  // calm, focused, alert and playful scenes, 5 to 10 off, dim, half, bright, warm and warm 100% for the allow-listed lights.
+  L.scene = (n) => (L.available && Number.isInteger(n) && n >= 0 && n <= 10 ? post('/api/glasses/scene', { n }) : Promise.resolve(null));
+  // One allow-listed light on or off. It goes through Aevren's approval gate like its own light tools, so the
+  // question comes back over the chat socket and is answered on the wrist.
+  L.lamp = (entityId, on) => (L.available && /^light\.[a-z0-9_]{1,128}$/.test(String(entityId)) && typeof on === 'boolean'
+    ? post(`/api/home/lights/${entityId}/action`, { action: on ? 'on' : 'off' }) : Promise.resolve(null));
   L.close = () => { closed = true; stopCapture(); hush(); clearInterval(pingTimer); if (ws) ws.close(); };
   if (L.available) open();
   return L;

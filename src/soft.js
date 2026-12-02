@@ -3,7 +3,7 @@
 // whole dome squashes and spreads; let go, it springs back and wobbles. It fires only when it has been pushed
 // well in, never on a graze, and the ones that matter (approve) have to be held down.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE } from './orb.js?v=6';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=7';
 
 const FINGER = 0.0085;                      // a fingertip's radius, metres
 const FIRE = 0.5, REARM = 0.2;              // how far in it must go to fire, and how far out before it can fire again
@@ -93,22 +93,24 @@ function legend(text, small) {
 function dome(rim, time, size, height, label) {
   const uniforms = { uSize: { value: new THREE.Vector2(size[0], size[1]) }, uH: { value: height }, uPress: { value: 0 }, uSway: { value: new THREE.Vector2() },
     uFinger: { value: [new THREE.Vector3(9, 9, 9), new THREE.Vector3(9, 9, 9)] }, uTime: time, uGrow: { value: 0 },
-    uRim: rim, uGlow: { value: 0.05 }, uLabel: { value: label || blank }, uInk: { value: new THREE.Color(0xd8fff0) }, uLit: { value: 0 }, uFill: { value: 0 }, uDim: { value: 0 } };
-  const mesh = new THREE.Mesh(domeGeometry, new THREE.ShaderMaterial({ vertexShader: domeVertex, fragmentShader: domeFragment, uniforms }));
+    uRim: rim, uGlow: { value: 0.05 }, uLabel: { value: label || blank }, uInk: { value: new THREE.Color(0xd8fff0) }, uLit: { value: 0 }, uFill: { value: 0 }, uDim: { value: 0 }, uTint: TINT };
+  const mesh = new THREE.Mesh(domeGeometry, new THREE.ShaderMaterial({ vertexShader: domeVertex, fragmentShader: domeFragment, uniforms, defines: TINTED }));
   mesh.frustumCulled = false;
   return { mesh, uniforms };
 }
 
 // A pad of gel with a row of buttons on it, and optionally a card of text behind them.
 // spec.buttons: [{ id, label, small, radius, hold (seconds it must be held), ink }]   spec.onPress(id)
+// Build 7 (the wrist lays its buttons out itself): spec.pad === false leaves out the pad, spec.bloom === false keeps
+// the group at full size while it appears (the buttons still rise out of nothing).
 export function createPanel(scene, rimUniform, spec) {
   const time = { value: 0 };
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const P = { group, buttons: [], shown: false, age: 0, grow: 0, growVel: 0, anchor: new THREE.Vector3(), aim: new THREE.Quaternion(), placed: false, away: 0 };
   const radii = spec.buttons.map((b) => b.radius || 0.027), gap = 0.012;
   const span = radii.reduce((s, r) => s + 2 * r, 0) + gap * (radii.length - 1);
-  const wide = span + 0.05, deep = 2 * Math.max(...radii) + 0.046;
-  const pad = dome(rimUniform, time, [wide / 2, deep / 2], 0.011, null); group.add(pad.mesh);
+  const wide = span + 0.05, deep = 2 * Math.max(...radii, 0.02) + 0.046;
+  const pad = spec.pad === false ? null : dome(rimUniform, time, [wide / 2, deep / 2], 0.011, null); if (pad) group.add(pad.mesh);
   let x = -span / 2;
   spec.buttons.forEach((b, i) => {
     const r = radii[i], text = legend(b.label, b.small), d = dome(rimUniform, time, [r, r], r * 0.72, text.tex);
@@ -151,6 +153,12 @@ export function createPanel(scene, rimUniform, spec) {
   P.enable = (id, on) => { const b = P.button(id); if (b) b.enabled = !!on; };
   P.show = () => { if (!P.shown) { P.shown = true; P.age = 0; group.visible = true; for (const b of P.buttons) { b.armed = false; b.fired = false; b.fill = 0; } } };
   P.hide = () => { P.shown = false; };
+  P.dispose = () => {                                                 // gone for good: its meshes, materials and legends
+    scene.remove(group);
+    for (const b of P.buttons) { b.mesh.material.dispose(); b.text.tex.dispose(); }
+    if (pad) pad.mesh.material.dispose();
+    if (card) { card.tex.dispose(); card.mesh.material.dispose(); card.mesh.geometry.dispose(); }
+  };
 
   // Where it sits: within easy reach in front of you and below your eyes, tilted up to face you. It stays where it
   // is while you work at it, and only comes after you when you have walked or turned well away from it.
@@ -189,12 +197,14 @@ export function createPanel(scene, rimUniform, spec) {
     const want = P.shown ? 1 : 0;
     P.growVel += ((want - P.grow) * 190 - P.growVel * (P.shown ? 15 : 26)) * dt; P.grow = Math.max(0, P.grow + P.growVel * dt);
     if (!P.shown && P.grow < 0.01) { P.grow = 0; P.growVel = 0; group.visible = false; return P; }
-    pad.uniforms.uGrow.value = Math.min(P.grow, 1.3);
-    group.scale.setScalar(0.55 + 0.45 * Math.min(P.grow, 1.15));
+    if (spec.bloom !== false) group.scale.setScalar(0.55 + 0.45 * Math.min(P.grow, 1.15));
     group.updateMatrixWorld(true);
-    for (let i = 0; i < 2; i++) {                                     // the pad itself gives under a finger too
-      const h = hands[i], f = pad.uniforms.uFinger.value[i];
-      if (h && h.seen) pad.mesh.worldToLocal(f.copy(h.tip)); else f.set(9, 9, 9);
+    if (pad) {
+      pad.uniforms.uGrow.value = Math.min(P.grow, 1.3);
+      for (let i = 0; i < 2; i++) {                                   // the pad itself gives under a finger too
+        const h = hands[i], f = pad.uniforms.uFinger.value[i];
+        if (h && h.seen) pad.mesh.worldToLocal(f.copy(h.tip)); else f.set(9, 9, 9);
+      }
     }
     const live = P.shown && P.age > 0.55;                             // a hand that happens to be there when it appears presses nothing
     for (const b of P.buttons) {
