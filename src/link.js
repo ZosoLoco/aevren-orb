@@ -7,7 +7,7 @@ const TOKEN_KEYS = ['aevren-phone-token'];          // set by Aevren's pairing p
 const SESSION_KEY = 'local-agent-dashboard-token';  // the local dashboard's own sign-in (on the Pi or the laptop)
 
 export function createLink(on = {}) {
-  const L = { available: false, connected: false, phase: 'off', agent: 'Aevren', level: 0, mic: 'unknown', error: '', pending: [] };
+  const L = { available: false, connected: false, phase: 'off', agent: 'Aevren', level: 0, mic: 'unknown', error: '', pending: [], speech: null };   // speech: { at, duration } while a reply plays
   let token = null;
   try { for (const k of TOKEN_KEYS) token = token || localStorage.getItem(k); token = token || sessionStorage.getItem(SESSION_KEY); } catch (e) { /* storage closed */ }
   const here = location.pathname.startsWith('/static/orb/');
@@ -49,7 +49,7 @@ export function createLink(on = {}) {
     analyser.getFloatTimeDomainData(meter); let sum = 0; for (let i = 0; i < meter.length; i += 2) sum += meter[i] * meter[i];
     L.level += (Math.min(1, Math.sqrt(sum / (meter.length / 2)) * 4.5) - L.level) * 0.5; return L.level;
   };
-  function hush() { if (playing) { try { playing.onended = null; playing.stop(); } catch (e) { /* already stopped */ } playing = null; } }
+  function hush() { L.speech = null; if (playing) { try { playing.onended = null; playing.stop(); } catch (e) { /* already stopped */ } playing = null; } }
   async function play(message) {
     const a = audio();
     if (!a || !['wav', 'mp3'].includes(message.format) || typeof message.audio_base64 !== 'string' || message.audio_base64.length > 12 * 1024 * 1024) { phase('idle'); return; }
@@ -59,8 +59,8 @@ export function createLink(on = {}) {
       const buffer = await a.decodeAudioData(bytes.buffer);
       if (L.phase !== 'thinking' && L.phase !== 'speaking') return;               // it was cancelled while decoding
       hush(); const node = a.createBufferSource(); node.buffer = buffer; node.connect(analyser);
-      node.onended = () => { if (playing === node) { playing = null; phase('idle'); } };
-      playing = node; phase('speaking'); node.start();
+      node.onended = () => { if (playing === node) { playing = null; L.speech = null; phase('idle'); } };
+      playing = node; L.speech = { at: performance.now() / 1000, duration: buffer.duration }; phase('speaking'); node.start();
     } catch (e) { emit('note', 'The reply could not be played here. It is in the card.'); phase('idle'); }
   }
 

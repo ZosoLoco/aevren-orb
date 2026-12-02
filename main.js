@@ -1,4 +1,4 @@
-// Aevren Orb, build 6. The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
+// Aevren Orb, build 6.1 (captions that scroll, buttons clear of the bed). The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
 // press is made of the same fluid (gel buttons that give under a fingertip), and the fluid itself can leave the
 // body: it splashes when poked, pools on the real surfaces of the room and runs off their edges.
 // On a desktop it runs as a preview where the pointer stands in for a hand.
@@ -9,8 +9,8 @@ import { createHive } from './src/hive.js?v=6';
 import { createRoom } from './src/room.js?v=6';
 import { createGoo, V0 } from './src/goo.js?v=6';
 import { createPanel } from './src/soft.js?v=6';
-import { createCaption } from './src/cards.js?v=6';
-import { createLink } from './src/link.js?v=6';
+import { createCaption } from './src/cards.js?v=61';
+import { createLink } from './src/link.js?v=61';
 
 const statusEl = document.getElementById('status');
 const linkEl = document.getElementById('link');
@@ -270,8 +270,8 @@ enterBtn.addEventListener('click', () => { if (link.available) link.wake(); ente
 const UP = new THREE.Vector3(0, 1, 0);
 let pokes = 0, wasMode = 'whole', lastTime = null;
 const _dir = new THREE.Vector3(), _from = new THREE.Vector3(), _vel = new THREE.Vector3(), _aim = new THREE.Vector3();
-const lowest = (x, z) => (room.known ? room.heightOver(x, z, 0.12) + 0.05 : -1e9);     // they rest on a desk, never in it
-const dockAt = { ahead: 0.42, below: 0.33, jump: false, lowest }, askAt = { ahead: 0.38, below: 0.47, jump: false, lowest };
+const lowest = (x, z) => (room.known ? room.heightOver(x, z, 0.12) + 0.15 : -1e9);     // well clear of a desk or a bed (a bed's box sits under the real mattress)
+const dockAt = { ahead: 0.42, below: 0.22, jump: false, lowest }, askAt = { ahead: 0.40, below: 0.30, jump: false, lowest };
 function splash() {                                                     // poked: a few blobs fly off the far side
   if (goo.orbVol < 0.5 * V0) return;                                    // it keeps at least half of itself
   _dir.subVectors(orb.pos, orb.pokeFrom); if (_dir.lengthSq() < 1e-8) _dir.set(0, 0, -1); _dir.normalize();
@@ -313,7 +313,7 @@ renderer.setAnimationLoop((time, frame) => {
   // ---- the things you press. In the room they sit under the orb, within reach; the card that asks sits lower, so
   // it does not cover the orb. On the flat page they stand to one side, clear of the orb and of the page's own buttons.
   if (located) {
-    if (xr) { _aim.copy(_fwd); dockAt.ahead = 0.42; dockAt.below = 0.33; askAt.ahead = 0.38; askAt.below = 0.47; }
+    if (xr) { _aim.copy(_fwd); dockAt.ahead = 0.42; dockAt.below = 0.22; askAt.ahead = 0.40; askAt.below = 0.30; }
     else { _aim.copy(_fwd).applyAxisAngle(UP, 0.38); dockAt.ahead = 0.85; dockAt.below = 0.26; askAt.ahead = 0.85; askAt.below = 0.34; }
     dockAt.jump = dockJump; askAt.jump = askJump; dockJump = askJump = false;
     dock.follow(_eye, _aim, dt, dockAt); ask.follow(_eye, _aim, dt, askAt);
@@ -358,7 +358,7 @@ renderer.setAnimationLoop((time, frame) => {
   const level = link.sample(); orb.voice = phase === 'speaking' ? level : 0;
   link.place(orb.pos, _eye, _fwd);
   if (phase === 'speaking' && caption.lines.length) caption.until = Math.max(caption.until, caption.time + 2);   // the words stay up while it speaks them
-  caption.update(dt, orb.pos, facing, goo.scale);
+  caption.update(dt, orb.pos, facing, goo.scale, phase === 'speaking' ? link.speech : null);
 
   frameScreens();
   for (const line of screenFrames.children) {
