@@ -1,9 +1,10 @@
-// The wrist display's own pages, made only through the wrist's page registry (W.addPage), the way a later build adds
-// its pages: ORB (the controls and the watch face), READ (the whole last exchange), ASK (a question from Aevren, which
-// takes over until it is answered), HOME (Aevren's room scenes) and LAMPS (each allow-listed light on or off).
+// The menu's own pages (build 8: the palm-press menu; build 7 wore them on the wrist), made only through its page
+// registry (W.addPage), the way a later build adds its pages: ORB (the controls and the watch face), READ (the whole
+// last exchange), ASK (a question from Aevren, which takes over until it is answered), HOME (Aevren's room scenes),
+// LIFE (the colony in the room) and LAMPS (each allow-listed light on or off).
 // Everything that reaches the room goes through link.js, which allows only Aevren's existing routes.
 import * as THREE from '../vendor/three.module.js';
-import { MOODS } from './orb.js?v=7';
+import { MOODS } from './orb.js?v=8';
 
 const _c = new THREE.Color();
 const INK = '#d8fff0', DIM = 'rgba(190, 225, 210, 0.72)', GREEN = '#7dffb0', AMBER = '#ffcf8a';
@@ -235,7 +236,7 @@ export function installPages(W, ctx) {
     },
   });
 
-  // ------------------------------------------------ LAMPS: each allow-listed light on or off. Aevren asks first, on the wrist.
+  // ------------------------------------------------ LAMPS: each allow-listed light on or off. Aevren asks first, on the menu.
   const lampNote = { text: '', colour: DIM };
   let lampIds = '';
   const short = (name) => { const t = String(name).replace(/\b(light|lamp|bulb)s?\b/gi, '').replace(/\s+/g, ' ').trim() || String(name); return t.toUpperCase().slice(0, 11); };
@@ -274,7 +275,7 @@ export function installPages(W, ctx) {
       const x = v.x(face.u0) + v.px(0.004), w = v.px(face.u1 - face.u0 - 0.008);
       const none = !lights.known ? (link.available ? 'Reading the lights…' : 'Needs the link to Aevren.') : !W.panel('lamps') ? 'No light is allow-listed for Aevren.' : '';
       column(g, [{ text: 'Lamps', size: v.px(0.0085), weight: 650, gap: 2 },
-        { text: none || 'Hold one to switch it. Aevren asks first, here on your wrist.', size: v.px(0.0036), colour: DIM, gap: 12 },
+        { text: none || 'Hold one to switch it. Aevren asks first, right here.', size: v.px(0.0036), colour: DIM, gap: 12 },
         ...(lampNote.text ? [{ text: lampNote.text, size: v.px(0.004), colour: lampNote.colour }] : [])], x, v.y(0.035), w, v.y(-0.038));
     },
   });

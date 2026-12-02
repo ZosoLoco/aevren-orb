@@ -3,7 +3,7 @@
 // and the outline you draw when you mark a screen by hand. All of it in the colour of the screens' frames.
 // The rings and glows share one instanced quad: one draw call, and none at all while nothing is lit.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE } from './orb.js?v=7';
+import { GOO_SHADE } from './orb.js?v=8';
 
 // Drawn as if a little nearer than it is, so the headset's rough picture of the real glass does not cut into it
 // (the same trick the pools use in goo.js). A hand in front still hides it.

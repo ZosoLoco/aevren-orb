@@ -1,10 +1,11 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=7';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=8';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it
+const PALM_WAIT = 0.5;              // build 8: held up this long (s) before it calls the orb over, so a quick palm press for the menu does not
 const POKE = RADIUS * 1.05;         // a fingertip inside this is a poke
 const PINCH_GRAB = RADIUS * 1.9;    // a pinch this close to the surface takes hold of a thread
 const TENDRIL_MAX = 0.42;
@@ -14,7 +15,8 @@ const TENDRIL_MAX = 0.42;
 export function newHand() {
   return { seen: false, palm: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0), tip: new THREE.Vector3(),
            pinch: false, pinchAt: new THREE.Vector3(),
-           wrist: new THREE.Vector3(), toward: new THREE.Vector3(0, 0, -1), back: new THREE.Vector3(0, -1, 0), thumb: new THREE.Vector3(-1, 0, 0), side: '' };
+           wrist: new THREE.Vector3(), toward: new THREE.Vector3(0, 0, -1), back: new THREE.Vector3(0, -1, 0), thumb: new THREE.Vector3(-1, 0, 0), side: '',
+           thumbTip: new THREE.Vector3(9, 9, 9), thumbSeen: false, menuBusy: false, upFor: 0 };   // build 8: the thumb tip presses the palm for the menu
 }
 
 export function createBehaviour(uniforms) {
@@ -86,8 +88,12 @@ export function createBehaviour(uniforms) {
     if (eye) {
       if (forward) _eyeFwd.copy(forward).setY(0).normalize();
       const busy = B.state !== 'idle';                                   // listening, thinking or speaking: it stays with you
-      let beckon = null;                                                 // an open palm held up, anywhere in reach: it comes to it
-      for (const h of hands) if (h.seen && h.normal.y > 0.72 && h.palm.distanceTo(eye) < 0.8) beckon = h;
+      let beckon = null;                                                 // an open palm held up a moment, anywhere in reach: it comes to it
+      for (const h of hands) {                                           // (build 8: not a palm the other hand is pressing for the menu)
+        const up = h.seen && !h.menuBusy && h.normal.y > 0.72 && h.palm.distanceTo(eye) < 0.8;
+        h.upFor = up ? (h.upFor || 0) + dt : 0;
+        if (up && h.upFor > PALM_WAIT) beckon = h;
+      }
       if (busy || beckon) { B.place = 'you'; B.visiting = null; B.placeUntil = Math.max(B.placeUntil, B.time + 8); }
       else if (B.time > B.placeUntil && !B.resting && !B.held) choosePlace(room);
       const dest = beckon ? _dest.copy(beckon.palm).addScaledVector(beckon.normal, 0.16) : destination(room, eye);
@@ -119,7 +125,7 @@ export function createBehaviour(uniforms) {
       if (d < nearestD) { nearestD = d; nearest = h; }
     }
     // An upturned palm held near: settle onto it and ride it.
-    const offering = nearest && nearest.normal.y > 0.72 && nearestD < PALM_RANGE + (B.resting === nearest ? 0.12 : 0);
+    const offering = nearest && !nearest.menuBusy && nearest.normal.y > 0.72 && nearestD < PALM_RANGE + (B.resting === nearest ? 0.12 : 0);
     B.resting = offering ? nearest : null;
     if (B.resting) {
       _target.copy(B.resting.palm).addScaledVector(B.resting.normal, RADIUS * 1.25);

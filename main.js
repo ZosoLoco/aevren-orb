@@ -1,24 +1,25 @@
-// Aevren Orb, build 7. The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
+// Aevren Orb, build 8. The orb is linked to Aevren: you talk to it and it answers from where it floats. What you
 // press is made of the same fluid (gel buttons that give under a fingertip), and the fluid itself can leave the
 // body: it splashes when poked, pools on the real surfaces of the room and runs off their edges.
-// Build 7: the buttons live on a goo bracer round your wrist (src/wrist.js), whose display also holds Aevren's
-// questions, the whole last exchange and the room's lights; captions never cut off; the room's light tints the fluid.
-// On a desktop it runs as a preview where the pointer stands in for a hand, and a stand-in forearm wears the bracer.
+// Build 8: the buttons live on a menu of the orb's own goo (src/menu.js). Press the middle of your left palm with your
+// right thumb and a piece of the orb flies over and spreads into a sheet in front of you, holding the controls,
+// Aevren's questions, the whole last exchange and the room's lights; press again and it goes home. (Build 7 wore them
+// on a wrist bracer.) On a desktop it runs as a preview where the pointer stands in for a hand.
 import * as THREE from './vendor/three.module.js';
-import { createOrb, FORMS, RADIUS, TINT } from './src/orb.js?v=7';
-import { createBehaviour, newHand } from './src/behaviour.js?v=7';
-import { createHive } from './src/hive.js?v=7';
-import { createRoom } from './src/room.js?v=7';
-import { createGoo, V0 } from './src/goo.js?v=7';
-import { createCaption } from './src/cards.js?v=7';
-import { createLink } from './src/link.js?v=7';
-import { createWrist, createStandIn } from './src/wrist.js?v=71';      // build 7: the wrist
-import { installPages, words } from './src/wrist-pages.js?v=7';
-import { createLights } from './src/lights.js?v=7';
-import { createGround } from './src/ground.js?v=7';
-import { SOFT } from './src/soft.js?v=7';
-import { createSound } from './src/sound.js?v=7';      // build 7: public domain sounds, placed in the room
-import { createQuest } from './src/quest.js?v=7';      // build 7: the headset as a place in Aevren's colony
+import { createOrb, FORMS, RADIUS, TINT } from './src/orb.js?v=8';
+import { createBehaviour, newHand } from './src/behaviour.js?v=8';
+import { createHive } from './src/hive.js?v=8';
+import { createRoom } from './src/room.js?v=8';
+import { createGoo, V0 } from './src/goo.js?v=8';
+import { createCaption } from './src/cards.js?v=8';
+import { createLink } from './src/link.js?v=8';
+import { createMenu } from './src/menu.js?v=8';      // build 8: the palm-press menu
+import { installPages, words } from './src/wrist-pages.js?v=8';
+import { createLights } from './src/lights.js?v=8';
+import { createGround } from './src/ground.js?v=8';
+import { SOFT } from './src/soft.js?v=8';
+import { createSound } from './src/sound.js?v=8';      // build 7: public domain sounds, placed in the room
+import { createQuest } from './src/quest.js?v=8';      // build 7: the headset as a place in Aevren's colony
 
 const statusEl = document.getElementById('status');
 const linkEl = document.getElementById('link');
@@ -50,7 +51,7 @@ const goo = createGoo(scene, uniforms);
 const caption = createCaption(scene);
 const sound = createSound();                    // silent until the first tap or click wakes it
 goo.onSound = hive.onSound = (name, at, k) => sound.play(name, at, typeof k === 'number' ? { volume: k } : k || {});
-SOFT.sound = (name, at) => sound.play(name, at);         // every gel button, on the wrist or anywhere else
+SOFT.sound = (name, at) => sound.play(name, at);         // every gel button, on the menu or anywhere else
 const formNames = Object.keys(FORMS);
 
 // A thin frame drawn on each real screen the headset knows about: it glows while Aevren is at that screen.
@@ -93,7 +94,7 @@ function phaseSound(p) {                         // the microphone opening and c
   if (p === 'thinking') sound.loop('hum', orb.pos); else sound.stopLoop('hum');
   soundPhase = p;
 }
-const wristAt = () => (wrist && wrist.tracked && wrist.root ? wrist.root.position : orb.pos);
+const menuAt = () => (menu && menu.at()) || orb.pos;
 link = createLink({
   phase(p) { orb.setState(p === 'arming' || p === 'listening' ? 'listening' : p === 'thinking' ? 'thinking' : p === 'speaking' ? 'speaking' : 'idle'); mood(); phaseSound(p); },
   heard(text) { if (text.trim()) caption.say('you', text); },
@@ -101,9 +102,9 @@ link = createLink({
   note(text) { caption.say('note', text); },
   ask(request) {
     if (!request || !request.approval_id || asks.some((a) => a.approval_id === request.approval_id)) return;
-    asks.push(request); showAsk(); mood(); sound.play('ask', wristAt());
-    caption.say('note', asks.length === 1 ? `${link.agent} asks to ${words(request.tool).toLowerCase()}. The question is on your wrist.`   // build 7: look at the wrist
-      : `${link.agent} has ${asks.length} questions waiting. They are on your wrist, oldest first.`, 8);
+    asks.push(request); showAsk(); mood(); sound.play('ask', menuAt());
+    caption.say('note', asks.length === 1 ? `${link.agent} asks to ${words(request.tool).toLowerCase()}. The question is in front of you.`   // build 8: the menu opens with it
+      : `${link.agent} has ${asks.length} questions waiting. They are in front of you, oldest first.`, 8);
   },
   answered(result) { const i = asks.findIndex((a) => a.approval_id === result.approval_id); if (i >= 0) { asks.splice(i, 1); showAsk(); mood(); } },
   link(on) { if (!on) { asks.length = 0; showAsk(); mood(); } else sound.play('link', orb.pos); linkLine(); },   // a card that cannot be answered is worse than none: Aevren sends what is still waiting when the link returns
@@ -121,8 +122,8 @@ if (link.available) {
   pull(); setInterval(pull, 30000);
 }
 
-// ---------- what you press: the wrist (build 7). The floating dock of build 6 sank into the bed when you sat on it;
-// the same gel buttons now sit on a goo bracer round your wrist, opened and closed by the bead on top of it.
+// ---------- what you press: the menu (build 8). Build 6's floating dock sank into the bed and build 7's wrist bracer
+// sank into the arm; the same gel buttons now sit on a sheet of goo that a palm press calls in front of you.
 let pooling = null, now = 0;
 function talk() {
   if (!link.available) { caption.say('note', link.reason); return; }
@@ -160,24 +161,27 @@ function nextShape() {                           // through the shapes, then bac
   if (!orb.free && i === formNames.length - 1) orb.setForm('free'); else orb.setForm(formNames[(i + 1) % formNames.length]);
 }
 function come() { if (goo.mode !== 'whole') goo.gather(); pooling = null; orb.goTo('you'); }
-// The wrist: worn on the left wrist, or the right with ?hand=right. In the flat preview a stand-in forearm wears it.
-const WEAR = new URLSearchParams(location.search).get('hand') === 'right' ? 'right' : 'left';
-const wrist = createWrist(scene, uniforms.uRim, { side: WEAR });
-const standIn = createStandIn(scene, camera, WEAR);
+// The menu: the left palm is pressed to call it, or the right with ?hand=right. In the flat preview it floats at the
+// top right of the view, and the Menu button (or the M key) puts it away and calls it back.
+const PALM_SIDE = new URLSearchParams(location.search).get('hand') === 'right' ? 'right' : 'left';
+const menu = createMenu(scene, uniforms.uRim, { side: PALM_SIDE });
+menu.preview = { camera, at: [0.2, 0.1, -0.72] };
 const lights = createLights(link);
-installPages(wrist, { link, caption, lights, orb, hive, room, actions: { talk, pool, shape: nextShape, come }, answer });
-const dock = wrist.panel('controls'), ask = wrist.panel('ask');            // the names build 6 gave them (console, checks)
+installPages(menu, { link, caption, lights, orb, hive, room, actions: { talk, pool, shape: nextShape, come }, answer });
+const dock = menu.panel('controls'), ask = menu.panel('ask');              // the names build 6 gave them (console, checks)
+menu.setOpen(true, { instant: true });                                      // the preview starts with it open
 const ground = createGround(scene, uniforms.uRim);
 // Answering Aevren (the ASK page): approve was held, or deny was pressed. true or false, never remembered for next time.
 function answer(approve) {
   const request = asks.shift(); if (!request) return;
   const sent = link.decide(request.approval_id, approve === true);
-  if (sent) sound.play(approve ? 'approved' : 'denied', wristAt());
+  if (sent) sound.play(approve ? 'approved' : 'denied', menuAt());
   caption.say('note', !sent ? 'The link to Aevren dropped. Nothing was sent.' : approve ? 'Approved.' : 'Denied.', 4);
   showAsk(); mood();
 }
-function showAsk() { wrist.ask(asks[0] || null, Math.max(0, asks.length - 1)); }
-wrist.on.toggle = (open) => { sound.play('bead', wristAt()); sound.play(open ? 'bracerOpen' : 'bracerClose', wristAt()); };
+function showAsk() { menu.ask(asks[0] || null, Math.max(0, asks.length - 1)); }
+menu.on.gesture = (at) => sound.play('bead', at);                           // the palm press itself
+menu.on.sound = (name, at) => sound.play(name, at);                         // the drop leaving the orb, spreading, gathering, home
 // The headset as a place in the colony: it reports in while mixed reality runs; a creature plucked out of a screen
 // really leaves that screen, and one put into a screen goes there (hive.onPluck / onRelease, wired with the life work).
 const quest = createQuest((path, body, keepalive) => link.postCulture(body, keepalive));
@@ -187,7 +191,7 @@ window.addEventListener('pagehide', () => quest.stop());
 
 window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room; window.AEVREN_GOO = goo;   // so a console, or Aevren later, can drive them
 window.AEVREN_LINK = link; window.AEVREN_DOCK = dock; window.AEVREN_ASK = ask; window.AEVREN_CAPTION = caption; window.AEVREN_HANDS = hands;
-window.AEVREN_SOUND = sound; window.AEVREN_QUEST = quest; window.AEVREN_WRIST = wrist; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_STANDIN = standIn; window.AEVREN_TINT = TINT;
+window.AEVREN_SOUND = sound; window.AEVREN_QUEST = quest; window.AEVREN_MENU = menu; window.AEVREN_WRIST = menu; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_TINT = TINT;
 
 // ---------- preview: the pointer is a fingertip on a plane through the orb
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.7),
@@ -207,9 +211,11 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   sound.wake();                                                           // the preview's first click wakes the sound
   if (renderer.xr.isPresenting) return;
   pointer(e);                                                             // aim first, then see what is under the pointer
-  if (!wrist.pointer(ray.ray, true)) pointer(e, true);                    // on the wrist it is a press (or the bead), not a pinch at the orb
+  if (!menu.pointer(ray.ray, true)) pointer(e, true);                     // on the menu it is a press, not a pinch at the orb
 });
-window.addEventListener('pointerup', (e) => { wrist.pointer(ray.ray, false); pointer(e, false); });
+window.addEventListener('pointerup', (e) => { menu.pointer(ray.ray, false); pointer(e, false); });
+document.querySelector('[data-menu]').addEventListener('click', () => { sound.wake(); menu.tap(); });
+window.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && !e.repeat && !renderer.xr.isPresenting) menu.tap(); });
 for (const b of document.querySelectorAll('[data-state]')) b.addEventListener('click', () => orb.setState(b.dataset.state));
 document.querySelector('[data-mood]').addEventListener('click', () => orb.nextMood());
 document.querySelector('[data-form="next"]').addEventListener('click', () => orb.setForm(formNames[(formNames.indexOf(orb.form) + 1) % formNames.length]));
@@ -243,8 +249,9 @@ function readHand(frame, source, space, h) {
   h.normal.subVectors(_w, _v).cross(_x.sub(_v)).normalize();
   if (source.handedness === 'left') h.normal.negate();
   h.back.copy(h.normal).negate();                                       // build 7: the back of the hand, the way a watch face looks
-  h.pinch = joint(frame, hand, 'thumb-tip', space, _v) && _v.distanceTo(h.tip) < 0.022;
-  if (h.pinch) h.pinchAt.addVectors(_v, h.tip).multiplyScalar(0.5);
+  h.thumbSeen = joint(frame, hand, 'thumb-tip', space, h.thumbTip);       // build 8: it presses the other palm for the menu
+  h.pinch = h.thumbSeen && h.thumbTip.distanceTo(h.tip) < 0.022;
+  if (h.pinch) h.pinchAt.addVectors(h.thumbTip, h.tip).multiplyScalar(0.5);
 }
 
 let placed = false, demoAt = 0;
@@ -264,14 +271,14 @@ async function enterXR() {
     scene.background = null; uiEl.classList.add('hidden'); previewRoom.visible = false; placed = false;
     hive.floorY = 0;                                                    // the real floor
     room.known = false; room.outline = null; room.obstacles = []; room.screens = []; room.stamp = ''; room.firstSeen = 0; room.asked = false;
-    goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = false; own.until = 0; own.dwell = 0;
+    goo.reset(); pooling = null; menu.snap(); own.until = 0; own.dwell = 0;
     for (const h of hands) h.seen = false;
     if (!link.available) caption.say('note', `${link.reason} Talking is off here.`, 9);
     if (link.available) quest.start();                                  // the colony may hold creatures here now
     session.addEventListener('end', () => {
       sound.stopAll(0.2); quest.stop();                                 // everything it held goes home
       scene.background = PREVIEW_BG; uiEl.classList.remove('hidden'); enterBtn.disabled = false;
-      goo.reset(); pooling = null; wrist.snap(); standIn.group.visible = true; own.until = 0;
+      goo.reset(); pooling = null; menu.snap(); menu.setOpen(true, { instant: true }); own.until = 0;
     });
   } catch (err) {
     statusEl.textContent = `Could not start mixed reality: ${err.message}`; enterBtn.disabled = false;
@@ -279,7 +286,7 @@ async function enterXR() {
 }
 if (navigator.xr && navigator.xr.isSessionSupported) {
   navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
-    if (ok) { enterBtn.disabled = false; statusEl.textContent = 'Headset ready. Inside, look at your left wrist: tap the bead on the goo bracer with your other hand to open or close it, and press its gel buttons with a fingertip. Poke the orb and it splashes. Offer an open palm and it settles on it.'; }
+    if (ok) { enterBtn.disabled = false; statusEl.textContent = `Headset ready. Inside, hold your ${PALM_SIDE} hand open and press the middle of the palm with your other thumb: a piece of the orb becomes a menu in front of you. Press its gel buttons with a fingertip; press your palm again to put it away. Poke the orb and it splashes. Hold an open palm up for a moment and it comes to rest on it.`; }
   }).catch(() => {});
 }
 enterBtn.addEventListener('click', () => { sound.wake(); if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
@@ -329,20 +336,17 @@ renderer.setAnimationLoop((time, frame) => {
   sound.listen(_eye, _fwd, _earUp.set(0, 1, 0).applyQuaternion(facing));   // the listener is your head
   hive.update(hands, orb.pos, _eye, dt, facing, room, orb.state);       // first, so a hand carrying a creature is known to be busy
 
-  // ---- the wrist (build 7). In the room it is worn on the wrist of that hand and pressed only by the other one;
-  // in the flat preview the stand-in forearm wears it and the pointer, or a test's hand, presses it.
-  const byHands = xr || wrist.useHands;
-  const wearer = byHands ? hands.find((h) => h.seen && h.side === WEAR) || null : standIn.hand;
-  const others = byHands ? hands.filter((h) => h !== wearer && h.seen && h.side !== WEAR) : hands;
-  standIn.group.visible = !byHands;
+  // ---- the menu (build 8). In the room a palm press calls it and puts it away, and either fingertip presses it;
+  // in the flat preview the Menu button does, and the pointer, or a test's hand, presses it.
   const phase = link.phase;
   dock.label('talk', !link.available ? 'NO LINK' : phase === 'listening' ? 'SEND' : phase === 'speaking' ? 'HUSH' : phase === 'arming' || phase === 'thinking' ? '...' : 'TALK');
   dock.enable('talk', link.available);
   dock.label('pool', goo.mode === 'whole' && !pooling ? 'POOL' : 'GATHER');
   dock.label('shape', 'SHAPE', orb.free ? '' : orb.form.toUpperCase());
-  wrist.waiting = asks.length > 0;
-  wrist.update(dt, { wearer, others, phase: link.available ? phase : orb.state, level: link.level });
-  lights.update(dt, link.available && link.connected && wrist.open);
+  menu.waiting = asks.length > 0;
+  menu.update(dt, { hands, xr, eye: _eye, fwd: _fwd, up: _earUp, orbPos: orb.pos, orbShown: goo.mode === 'whole' && mesh.visible, orbRadius: RADIUS * goo.scale,
+                    phase: link.available ? phase : orb.state, level: link.level });
+  lights.update(dt, link.available && link.connected && menu.open);
   TINT.value.copy(lights.tint);                                         // the room's light on the fluid's highlights
 
   // ---- the fluid outside the body

@@ -2,8 +2,8 @@
 // on the top of the bed or table it is over, both fading as it rises. The same under every pool of it. One flat quad
 // each, drawn as premultiplied colour (the glow adds light, the alpha darkens the passthrough), so it is nearly free.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS } from './orb.js?v=7';
-import { NEARER } from './goo.js?v=7';
+import { RADIUS } from './orb.js?v=8';
+import { NEARER } from './goo.js?v=8';
 
 const MAX_POOLS = 8;
 const vertexShader = /* glsl */`

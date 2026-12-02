@@ -5,9 +5,9 @@
 // into a unit, or back into a screen. A creature still gets into a unit two ways: you drop it in, or it goes by itself.
 // The creatures here are stand-ins until the link to Aevren's real colony answers; syncColony() brings the real ones in.
 import * as THREE from '../vendor/three.module.js';
-import { SAMPLE_COLONY } from './colony-sample.js?v=7';
-import { createLife, GLASS } from './life.js?v=7';
-import { createGlass, NEARER } from './glass.js?v=7';
+import { SAMPLE_COLONY } from './colony-sample.js?v=8';
+import { createLife, GLASS } from './life.js?v=8';
+import { createGlass, NEARER } from './glass.js?v=8';
 
 // How each of the colony's four species drives a unit it lives in. Their look is not decided here: every creature
 // is drawn by the same code the TVs use (vendor/aevren-colony.js), from its own record.
