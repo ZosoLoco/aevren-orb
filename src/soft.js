@@ -3,7 +3,7 @@
 // whole dome squashes and spreads; let go, it springs back and wobbles. It fires only when it has been pushed
 // well in, never on a graze, and the ones that matter (approve) have to be held down.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=10';
 
 const FINGER = 0.0085;                      // a fingertip's radius, metres
 const FIRE = 0.5, REARM = 0.2;              // how far in it must go to fire, and how far out before it can fire again

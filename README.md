@@ -2,6 +2,28 @@
 
 Aevren as a ferrofluid orb in mixed reality. A static WebXR page: open it in the Quest browser and enter mixed reality.
 
+Build 10: God's Eye as a globe, and the weather on your desk.
+
+- Globe (`src/godseye.js`): a drop leaves the orb, hangs about a metre ahead and swells into a 0.45 m globe of goo.
+  Coastlines and borders glow in the mood's colour (Natural Earth 1:110m through world-atlas and topojson-client,
+  vendored; public domain and ISC), with a graticule, a day and night line and a slow spin. Four gel screens spread
+  beside it: God's Eye (summary, source counts, attention rows), Sources, Room (time, weather, lights) and PC (the
+  photoreal God's Eye View, view only).
+- Gestures: pinch and drag spins the globe, two hands size it from 0.5 to 2.5 times, and a 0.6 s pinch hold on a
+  country asks Aevren to tell you about it.
+- The PC screen reads one picture at a time from Aevren's `GET /api/gods-eye/view.jpg`: about 4 a second, only while the
+  globe is open and that screen is out, honouring Retry-After. Pictures stay in memory on that screen; closing the
+  globe drops them.
+- Weather (`src/weather.js`): a drop lands on the nearest table (or floats ahead) and grows into a 30 cm goo stage with
+  the real local weather: clouds, a molten sun or the moon in its phase, rain, snow, sleet, hail, fog, lightning, wind
+  and stars. Pinch the stage to fill the room inside its outline; pinch again to draw it back. Its sounds are
+  synthesised and follow the orb's mute.
+- Menu ORB page: six buttons, TALK, POOL, SHAPE, COME, GLOBE and WEATHER. GLOBE toggles; WEATHER goes desk, room, off.
+  Aevren can do the same (`headset_globe`, `headset_weather`).
+- Flat page: globe, weather and weather room buttons.
+- What it reads from Aevren, with this browser's sign-in and only while the globe or the weather is out:
+  `GET /api/gods-eye`, `GET /api/gods-eye/view.jpg`, `GET /api/home/overview`.
+
 Build 9: windows and goo sculptures. Aevren puts things in front of you on sheets of gel and builds shapes out of its
 own body.
 
@@ -153,6 +175,6 @@ Build 4: the orb roams the room, knows the furniture and the screens, and real h
 
 On a desktop the page is a preview: the pointer is a fingertip, and the buttons switch state and mood.
 
-Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/menu.js` (the palm-press menu and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/windows.js` (windows), `src/sculpt.js` (sculptures), `src/eyes.js` (the camera test), `src/sound.js` (sounds), `src/quest.js` (the headset as a place in Aevren's colony), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
+Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/menu.js` (the palm-press menu and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/windows.js` (windows), `src/sculpt.js` (sculptures), `src/eyes.js` (the camera test), `src/godseye.js` (the God's Eye globe), `src/weather.js` (the weather), `src/sound.js` (sounds), `src/quest.js` (the headset as a place in Aevren's colony), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
 
 Not yet: Aevren steering the orb's shape and travel itself, the device map (blink each light, point at it), immersive YouTube (handing a video to the headset's YouTube app). `AEVREN_HIVE.onMove` reports every move of a creature.

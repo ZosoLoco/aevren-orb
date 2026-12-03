@@ -23,9 +23,9 @@
 // again: numbers are clamped, a primitive that is not one is dropped, 32 at most are kept. Local +z faces you when it
 // lands, so a creature built facing +x shows you its side.
 import * as THREE from '../vendor/three.module.js';
-import { edgeTable, triTable } from '../vendor/MarchingCubes.js?v=9';
-import { GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
-import { dropVertex, gooFragment } from './menu.js?v=9';
+import { edgeTable, triTable } from '../vendor/MarchingCubes.js?v=10';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=10';
+import { dropVertex, gooFragment } from './menu.js?v=10';
 
 export const SHAPES = ['sphere', 'box', 'capsule', 'torus', 'cone', 'cylinder', 'ellipsoid'];
 export const LIMITS = { prims: 32, scanned: 128, scale: [0.03, 0.6], size: [0.01, 1], at: 1, blend: [0, 0.5], keep: 3, grow: [0.5, 3], bounds: 1.1 };

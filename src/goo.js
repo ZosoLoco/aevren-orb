@@ -2,7 +2,7 @@
 // whatever it lies on, runs off the edge of a table onto the floor, and can be called back.
 // The amount is conserved: what lies in a pool is missing from the orb, and returns to it.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS, GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
+import { RADIUS, GOO_SHADE, TINT, TINTED } from './orb.js?v=10';
 
 export const V0 = (4 / 3) * Math.PI * RADIUS ** 3;      // the orb's whole volume in cubic metres (about 2.6 litres)
 const N = 24;                                            // directions in which the edge of a pool is tracked

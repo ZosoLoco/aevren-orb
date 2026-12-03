@@ -6,23 +6,25 @@
 // Aevren's questions, the whole last exchange and the room's lights; press again and it goes home. (Build 7 wore them
 // on a wrist bracer.) On a desktop it runs as a preview where the pointer stands in for a hand.
 import * as THREE from './vendor/three.module.js';
-import { createOrb, FORMS, RADIUS, TINT } from './src/orb.js?v=9';
-import { createBehaviour, newHand } from './src/behaviour.js?v=9';
-import { createHive } from './src/hive.js?v=9';
-import { createRoom } from './src/room.js?v=9';
-import { createGoo, V0 } from './src/goo.js?v=9';
-import { createCaption } from './src/cards.js?v=9';
-import { createLink } from './src/link.js?v=9';
-import { createMenu } from './src/menu.js?v=9';      // build 8: the palm-press menu
-import { installPages, words } from './src/wrist-pages.js?v=9';
-import { createLights } from './src/lights.js?v=9';
-import { createGround } from './src/ground.js?v=9';
-import { SOFT } from './src/soft.js?v=9';
-import { createSound } from './src/sound.js?v=9';      // build 7: public domain sounds, placed in the room
-import { createQuest } from './src/quest.js?v=9';      // build 7: the headset as a place in Aevren's colony
-import { createWindows } from './src/windows.js?v=9';  // build 9: Aevren's windows, sheets of the orb's goo
-import { createEyes } from './src/eyes.js?v=9';        // build 9: the headset camera test, only when pressed for
-import { createSculpt } from './src/sculpt.js?v=9';    // build 9: shapes Aevren makes out of the orb's goo
+import { createOrb, FORMS, RADIUS, TINT } from './src/orb.js?v=10';
+import { createBehaviour, newHand } from './src/behaviour.js?v=10';
+import { createHive } from './src/hive.js?v=10';
+import { createRoom } from './src/room.js?v=10';
+import { createGoo, V0 } from './src/goo.js?v=10';
+import { createCaption } from './src/cards.js?v=10';
+import { createLink } from './src/link.js?v=10';
+import { createMenu } from './src/menu.js?v=10';      // build 8: the palm-press menu
+import { installPages, words } from './src/wrist-pages.js?v=10';
+import { createLights } from './src/lights.js?v=10';
+import { createGround } from './src/ground.js?v=10';
+import { SOFT } from './src/soft.js?v=10';
+import { createSound } from './src/sound.js?v=10';      // build 7: public domain sounds, placed in the room
+import { createQuest } from './src/quest.js?v=10';      // build 7: the headset as a place in Aevren's colony
+import { createWindows } from './src/windows.js?v=10';  // build 9: Aevren's windows, sheets of the orb's goo
+import { createEyes } from './src/eyes.js?v=10';        // build 9: the headset camera test, only when pressed for
+import { createSculpt } from './src/sculpt.js?v=10';    // build 9: shapes Aevren makes out of the orb's goo
+import { createGodsEye } from './src/godseye.js?v=10';  // build 10: God's Eye in 3D, a globe of the orb's goo
+import { createWeather } from './src/weather.js?v=10';  // build 10: the weather, a goo diorama on the desk that can fill the room
 
 const statusEl = document.getElementById('status');
 const linkEl = document.getElementById('link');
@@ -172,7 +174,10 @@ const PALM_SIDE = new URLSearchParams(location.search).get('hand') === 'right' ?
 const menu = createMenu(scene, uniforms.uRim, { side: PALM_SIDE });
 menu.preview = { camera, at: [0.2, 0.1, -0.72] };
 const lights = createLights(link);
-installPages(menu, { link, caption, lights, orb, hive, room, actions: { talk, pool, shape: nextShape, come, camera: () => eyes.test() }, answer });
+// build 10: GLOBE opens or closes God's Eye; WEATHER goes desk, then the whole room, then off
+const globeAction = () => { sound.wake(); godsEye.toggle(); };
+const weatherAction = () => { sound.wake(); weather.wake(); if (!weather.open) weather.diorama(true); else if (!weather.isImmersive) weather.immersive(true); else weather.diorama(false); };
+installPages(menu, { link, caption, lights, orb, hive, room, actions: { talk, pool, shape: nextShape, come, camera: () => eyes.test(), globe: globeAction, weather: weatherAction }, answer });
 const dock = menu.panel('controls'), ask = menu.panel('ask');              // the names build 6 gave them (console, checks)
 menu.setOpen(true, { instant: true });                                      // the preview starts with it open
 const ground = createGround(scene, uniforms.uRim);
@@ -188,6 +193,12 @@ const sculpt = createSculpt(scene, uniforms.uRim);
 sculpt.preview = { camera, at: [-0.36, 0.14, -1.28] };                   // in the flat preview, 'front' is left of the orb
 sculpt.on.sound = (name, at) => sound.play(name, at);
 headsetHandlers.push((m) => { if (m.type === 'headset_sculpt') sculpt.handle(m); });
+// The weather (build 10): a piece of the orb lands on the nearest table and grows into a little stage with the real local
+// weather over it; pinch the stage (or press "weather room", or shift-click "weather") and the weather fills the room.
+// Display only: it reads /api/home/overview and never touches a real light.
+const weather = createWeather(scene, uniforms.uRim, link, { preview: { camera }, sound });
+weather.on.sound = (name, at) => sound.play(name, at);
+headsetHandlers.push((m) => { if (m.type === 'headset_weather') weather.handle(m); });
 // Answering Aevren (the ASK page): approve was held, or deny was pressed. true or false, never remembered for next time.
 function answer(approve) {
   const request = asks.shift(); if (!request) return;
@@ -205,12 +216,19 @@ const quest = createQuest((path, body, keepalive) => link.postCulture(body, keep
 hive.onPluck = ({ screen, u, v }) => quest.pluck({ screen, u, v });     // null when the Core says no (or no headset): a local one comes out
 hive.onRelease = ({ screen, uid }) => quest.release({ screen, uid });
 window.addEventListener('pagehide', () => quest.stop());
+// God's Eye in 3D (build 10): a drop of the orb becomes a globe in the air, with Aevren's awareness on screens beside it.
+const godsEye = createGodsEye(scene, uniforms.uRim, link, { note: (text) => caption.say('note', text, 5), said: (text) => caption.say('you', text) });
+godsEye.preview = { camera };
+godsEye.on.sound = (name, at) => sound.play(name, at);
+headsetHandlers.push((m) => { if (m && m.type === 'headset_globe') godsEye.handle(m); });
 
 window.AEVREN_ORB = orb; window.AEVREN_HIVE = hive; window.AEVREN_ROOM = room; window.AEVREN_GOO = goo;   // so a console, or Aevren later, can drive them
 window.AEVREN_LINK = link; window.AEVREN_DOCK = dock; window.AEVREN_ASK = ask; window.AEVREN_CAPTION = caption; window.AEVREN_HANDS = hands;
 window.AEVREN_SCULPT = sculpt;
 window.AEVREN_SOUND = sound; window.AEVREN_QUEST = quest; window.AEVREN_MENU = menu; window.AEVREN_WRIST = menu; window.AEVREN_LIGHTS = lights; window.AEVREN_GROUND = ground; window.AEVREN_TINT = TINT;
 window.AEVREN_WINDOWS = windows; window.AEVREN_EYES = eyes;
+window.AEVREN_GODSEYE = godsEye;
+window.AEVREN_WEATHER = weather;
 
 // ---------- preview: the pointer is a fingertip on a plane through the orb
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.7),
@@ -225,16 +243,21 @@ function pointer(event, pinch) {
   h.palm.copy(h.tip); h.normal.set(0, 0, 1); h.pinchAt.copy(h.tip);
   if (pinch !== undefined) h.pinch = pinch;
 }
-window.addEventListener('pointermove', (e) => pointer(e));
+window.addEventListener('pointermove', (e) => { pointer(e); if (!renderer.xr.isPresenting) godsEye.pointer(ray.ray); });
 renderer.domElement.addEventListener('pointerdown', (e) => {
   sound.wake();                                                           // the preview's first click wakes the sound
   if (renderer.xr.isPresenting) return;
   pointer(e);                                                             // aim first, then see what is under the pointer
-  if (!windows.pointer(ray.ray, true) && !menu.pointer(ray.ray, true)) pointer(e, true);   // on a window or the menu it is a press, not a pinch at the orb
+  if (!windows.pointer(ray.ray, true) && !weather.pointer(ray.ray, true) && !menu.pointer(ray.ray, true) && !godsEye.pointer(ray.ray, true)) pointer(e, true);   // on a window, the weather's stage, the menu or the globe it is a press, not a pinch at the orb
 });
-window.addEventListener('pointerup', (e) => { windows.pointer(ray.ray, false); menu.pointer(ray.ray, false); pointer(e, false); });
+window.addEventListener('pointerup', (e) => { windows.pointer(ray.ray, false); menu.pointer(ray.ray, false); godsEye.pointer(ray.ray, false); pointer(e, false); });
 document.querySelector('[data-menu]').addEventListener('click', () => { sound.wake(); menu.tap(); });
 document.querySelector('[data-sculpt]').addEventListener('click', () => { sound.wake(); sculpt.demo(); });   // build 9: the three to start with, in turn
+document.querySelector('[data-globe]').addEventListener('click', () => { sound.wake(); godsEye.toggle(); if (godsEye.wanted) menu.setOpen(false); });   // build 10, the preview: the globe takes the stage
+for (const b of document.querySelectorAll('[data-weather]')) b.addEventListener('click', (e) => {   // build 10: weather (shift: the room), weather room
+  sound.wake(); weather.wake();
+  if (b.dataset.weather === 'room' || e.shiftKey) weather.immersive(!weather.isImmersive); else weather.toggle();
+});
 window.addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && !e.repeat && !renderer.xr.isPresenting) menu.tap(); });
 for (const b of document.querySelectorAll('[data-state]')) b.addEventListener('click', () => orb.setState(b.dataset.state));
 document.querySelector('[data-mood]').addEventListener('click', () => orb.nextMood());
@@ -291,16 +314,17 @@ async function enterXR() {
     scene.background = null; uiEl.classList.add('hidden'); previewRoom.visible = false; placed = false;
     hive.floorY = 0;                                                    // the real floor
     room.known = false; room.outline = null; room.obstacles = []; room.screens = []; room.stamp = ''; room.firstSeen = 0; room.asked = false;
-    goo.reset(); pooling = null; menu.snap(); own.until = 0; own.dwell = 0;
+    goo.reset(); pooling = null; menu.snap(); godsEye.snap(); own.until = 0; own.dwell = 0;
     sculpt.reset();                                                     // made for the preview's room, not this one
+    weather.reset();                                                    // its stage stood in the preview's room, not this one
     for (const h of hands) h.seen = false;
     if (!link.available) caption.say('note', `${link.reason} Talking is off here.`, 9);
     if (link.available) quest.start();                                  // the colony may hold creatures here now
     session.addEventListener('end', () => {
       sound.stopAll(0.2); quest.stop();                                 // everything it held goes home
       scene.background = PREVIEW_BG; uiEl.classList.remove('hidden'); enterBtn.disabled = false;
-      goo.reset(); pooling = null; menu.snap(); menu.setOpen(true, { instant: true }); own.until = 0;
-      sculpt.reset();
+      goo.reset(); pooling = null; menu.snap(); menu.setOpen(true, { instant: true }); godsEye.snap(); own.until = 0;
+      sculpt.reset(); weather.reset();
     });
   } catch (err) {
     statusEl.textContent = `Could not start mixed reality: ${err.message}`; enterBtn.disabled = false;
@@ -311,7 +335,7 @@ if (navigator.xr && navigator.xr.isSessionSupported) {
     if (ok) { enterBtn.disabled = false; statusEl.textContent = `Headset ready. Inside, hold your ${PALM_SIDE} hand open and press the middle of the palm with your other thumb: a piece of the orb becomes a menu in front of you. Press its gel buttons with a fingertip; press your palm again to put it away. Poke the orb and it splashes. Hold an open palm up for a moment and it comes to rest on it.`; }
   }).catch(() => {});
 }
-enterBtn.addEventListener('click', () => { sound.wake(); if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
+enterBtn.addEventListener('click', () => { sound.wake(); weather.wake(); if (link.available) link.wake(); enterXR(); });   // sound has to be woken by the tap itself
 
 // ---------- loop
 const UP = new THREE.Vector3(0, 1, 0);
@@ -365,10 +389,14 @@ renderer.setAnimationLoop((time, frame) => {
   dock.enable('talk', link.available);
   dock.label('pool', goo.mode === 'whole' && !pooling ? 'POOL' : 'GATHER');
   dock.label('shape', 'SHAPE', orb.free ? '' : orb.form.toUpperCase());
+  dock.label('globe', 'GLOBE', godsEye.wanted ? 'OPEN' : '');
+  dock.label('weather', 'WEATHER', weather.isImmersive ? 'ROOM' : weather.open ? 'DESK' : '');
   menu.waiting = asks.length > 0;
   menu.update(dt, { hands, xr, eye: _eye, fwd: _fwd, up: _earUp, orbPos: orb.pos, orbShown: goo.mode === 'whole' && mesh.visible, orbRadius: RADIUS * goo.scale,
                     phase: link.available ? phase : orb.state, level: link.level });
   windows.update(dt, { hands, xr, eye: _eye, fwd: _fwd, up: _earUp, orbPos: orb.pos, orbShown: goo.mode === 'whole' && mesh.visible, orbRadius: RADIUS * goo.scale, room });   // build 9
+  godsEye.update(dt, { hands, xr, eye: _eye, fwd: _fwd, up: _earUp, orbPos: orb.pos, orbShown: goo.mode === 'whole' && mesh.visible, orbRadius: RADIUS * goo.scale });
+  weather.update(dt, { hands, xr, eye: _eye, fwd: _fwd, up: _earUp, orbPos: orb.pos, orbShown: goo.mode === 'whole' && mesh.visible, orbRadius: RADIUS * goo.scale, room });   // build 10
   lights.update(dt, link.available && link.connected && menu.open);
   TINT.value.copy(lights.tint);                                         // the room's light on the fluid's highlights
   // ---- sculptures (build 9): before the orb, so a hand that pinched one is busy when the orb looks for a thread

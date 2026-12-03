@@ -11,8 +11,8 @@
 // 'face' at the right, 'main' in the middle, 'body' both; the tab column at the left end belongs to the menu.
 // Those are page metres: the sheet is drawn SCALE times larger, so its buttons are big enough to hit in the air.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
-import { createPanel } from './soft.js?v=9';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=10';
+import { createPanel } from './soft.js?v=10';
 
 const FINGER = 0.0085;
 export const SCALE = 1.6;

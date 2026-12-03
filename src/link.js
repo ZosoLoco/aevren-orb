@@ -206,14 +206,28 @@ export function createLink(on = {}) {
     } catch (e) { return null; }
   };
   // ---------------- the room (build 7): read and set only through Aevren's own routes, with this browser's sign-in.
-  // Nothing else can be asked for: one path may be read, two kinds of request sent, each checked here first.
-  const READS = new Set(['/api/home/overview']);
+  // Nothing else can be asked for: two paths may be read (build 10: God's Eye), two kinds of request sent, each checked here first.
+  const READS = new Set(['/api/home/overview', '/api/gods-eye']);          // build 10: God's Eye, read-only
   L.getJson = async (path) => {
     if (!L.available || !READS.has(path)) return null;
     try {
       const response = await fetch(path, { cache: 'no-store', headers: { 'X-Local-Agent-Dashboard-Token': token } });
       return response.status === 200 ? await response.json() : null;
     } catch (e) { return null; }
+  };
+  // The PC's God's Eye View (build 10, with the Core's headset2; owner's decision 2026-12-02: view only): one JPEG frame
+  // per read from this one path, with this browser's sign-in. { ok, status, blob, retryAfter (s), reason }; never throws.
+  const IMAGES = new Set(['/api/gods-eye/view.jpg']);
+  L.getImage = async (path) => {
+    const none = { ok: false, status: 0, blob: null, retryAfter: 0, reason: '' };
+    if (!L.available || !IMAGES.has(path)) return none;
+    try {
+      const response = await fetch(path, { cache: 'no-store', headers: { 'X-Local-Agent-Dashboard-Token': token } });
+      const retryAfter = Math.min(30, Math.max(0, parseFloat(response.headers.get('Retry-After')) || 0));
+      if (response.status === 200 && /^image\/jpeg\b/.test(response.headers.get('Content-Type') || '')) return { ok: true, status: 200, blob: await response.blob(), retryAfter, reason: '' };
+      let reason = ''; try { const d = await response.json(); reason = d && typeof d.detail === 'string' ? d.detail.slice(0, 160) : ''; } catch (e) { /* no body */ }
+      return { ok: false, status: response.status, blob: null, retryAfter, reason };
+    } catch (e) { return none; }
   };
   async function post(path, body) {                                  // { ok, status, data, detail }; never throws
     try {

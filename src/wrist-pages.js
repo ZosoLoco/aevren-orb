@@ -4,7 +4,7 @@
 // LIFE (the colony in the room, the screens the headset knows and the camera test) and LAMPS (each allow-listed light on or off).
 // Everything that reaches the room goes through link.js, which allows only Aevren's existing routes.
 import * as THREE from '../vendor/three.module.js';
-import { MOODS } from './orb.js?v=9';
+import { MOODS } from './orb.js?v=10';
 
 const _c = new THREE.Color();
 const INK = '#d8fff0', DIM = 'rgba(190, 225, 210, 0.72)', GREEN = '#7dffb0', AMBER = '#ffcf8a';
@@ -54,7 +54,7 @@ const grid = (zone, cols, rows, r) => {                             // centres o
   return out;
 };
 
-// ctx: { link, caption, lights, orb, hive, room, actions: { talk, pool, shape, come, camera (build 9: the camera test, a promise of its result) }, answer(approve) }
+// ctx: { link, caption, lights, orb, hive, room, actions: { talk, pool, shape, come, camera (build 9: the camera test, a promise of its result), globe, weather (build 10) }, answer(approve) }
 export function installPages(W, ctx) {
   const { link, caption, lights } = ctx;
   const linked = () => link.available && link.connected;
@@ -63,11 +63,14 @@ export function installPages(W, ctx) {
 
   // ------------------------------------------------ ORB: the controls, and the watch face beside them
   const main = W.zone('main'), face = W.zone('face');
-  const c2 = grid(main, 2, 2, 0.018);
+  // Build 10: GLOBE (God's Eye in 3D) and WEATHER (the desk stage, then the whole room, then off) join the four, three
+  // across: all six are things the orb does with itself. Same size as the HOME page's, so a finger never touches two.
+  const OR = 0.0112, c6 = grid(main, 3, 2, OR);
   let seen = '';
   W.addPage({
     id: 'controls', tab: 'ORB', order: 0,
-    buttons: [{ id: 'talk', label: 'TALK', ...c2[0] }, { id: 'pool', label: 'POOL', ...c2[1] }, { id: 'shape', label: 'SHAPE', ...c2[2] }, { id: 'come', label: 'COME', ...c2[3] }],
+    buttons: [{ id: 'talk', label: 'TALK', radius: OR, ...c6[0] }, { id: 'pool', label: 'POOL', radius: OR, ...c6[1] }, { id: 'shape', label: 'SHAPE', radius: OR, ...c6[2] },
+              { id: 'come', label: 'COME', radius: OR, ...c6[3] }, { id: 'globe', label: 'GLOBE', radius: OR, ...c6[4] }, { id: 'weather', label: 'WEATHER', radius: OR, ...c6[5] }],
     press(id) { const a = ctx.actions[id]; if (a) a(); },
     update(dt, page) {
       const now = new Date(), key = [now.getHours(), now.getMinutes(), phaseOf(), status(), lights.stamp].join('|');

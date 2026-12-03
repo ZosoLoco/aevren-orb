@@ -18,9 +18,9 @@
 // headset knows), its size, a few cm in front of it, facing out; 'front' when the room has no screen. At most four
 // are open: a fifth closes the oldest. On the flat preview 'front' windows stand at the top left of the view.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
-import { createPanel } from './soft.js?v=9';
-import { dropVertex, gooFragment, sheetVertex, sheetGeometry } from './menu.js?v=9';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=10';
+import { createPanel } from './soft.js?v=10';
+import { dropVertex, gooFragment, sheetVertex, sheetGeometry } from './menu.js?v=10';
 
 export const MAX_OPEN = 4;
 export const SIZES = { small: [0.30, 0.19], medium: [0.40, 0.26], large: [0.58, 0.37] };   // the page inside the gel (m)
