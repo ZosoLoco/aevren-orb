@@ -11,8 +11,8 @@
 // 'face' at the right, 'main' in the middle, 'body' both; the tab column at the left end belongs to the menu.
 // Those are page metres: the sheet is drawn SCALE times larger, so its buttons are big enough to hit in the air.
 import * as THREE from '../vendor/three.module.js';
-import { GOO_SHADE, TINT, TINTED } from './orb.js?v=8';
-import { createPanel } from './soft.js?v=8';
+import { GOO_SHADE, TINT, TINTED } from './orb.js?v=9';
+import { createPanel } from './soft.js?v=9';
 
 const FINGER = 0.0085;
 export const SCALE = 1.6;
@@ -34,7 +34,7 @@ const AMBER = new THREE.Color(0xffb347);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- shaders
-const gooFragment = /* glsl */`
+export const gooFragment = /* glsl */`
   uniform vec3 uRim;
   uniform float uGlow;
   varying vec3 vView;
@@ -42,7 +42,7 @@ const gooFragment = /* glsl */`
   ${GOO_SHADE}
   void main() { gl_FragColor = vec4(gooShadeN(vView, normalize(vNormal), uRim, uGlow, 0.0), 1.0); }
 `;
-const dropVertex = /* glsl */`
+export const dropVertex = /* glsl */`
   uniform float uTime;
   uniform float uWobble;
   varying vec3 vView;
@@ -54,7 +54,7 @@ const dropVertex = /* glsl */`
 `;
 // The sheet: a rounded slab of gel in its own space (x along it as you read, y out of its face toward you, z down
 // the page), page metres. At spread 0 it is a round drop, at 1 the whole sheet; it spreads from the middle.
-const sheetVertex = /* glsl */`
+export const sheetVertex = /* glsl */`
   uniform float uSpread;
   uniform vec2 uHalf;      // its half length and half width when spread
   uniform float uDrop;     // the drop's radius
@@ -101,7 +101,7 @@ const sheetVertex = /* glsl */`
     vView = mv.xyz; gl_Position = projectionMatrix * mv;
   }
 `;
-const sheetFragment = /* glsl */`
+export const sheetFragment = /* glsl */`
   uniform vec3 uRim;
   uniform float uGlow;
   uniform sampler2D uFace;   // the page: words and marks, drawn inside the gel
@@ -160,7 +160,7 @@ const sheetFragment = /* glsl */`
   }
 `;
 
-function sheetGeometry(rings = 16, seg = 112) {                // rings out from the middle, wound to face +y (toward you)
+export function sheetGeometry(rings = 16, seg = 112) {                // rings out from the middle, wound to face +y (toward you)
   const pos = [], idx = [];
   for (let r = 0; r <= rings; r++) { const s = 1 - Math.pow(1 - r / rings, 1.7); for (let k = 0; k <= seg; k++) pos.push(s, k / seg, 0); }
   for (let r = 0; r < rings; r++) for (let k = 0; k < seg; k++) { const a = r * (seg + 1) + k, b = a + seg + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }

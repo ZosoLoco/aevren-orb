@@ -1,7 +1,7 @@
 // How the orb behaves. Given where the hands are, it decides where the body goes and what the surface does.
 // No rendering and no headset calls in here, so it can be run and tested anywhere.
 import * as THREE from '../vendor/three.module.js';
-import { RADIUS, MOODS, FORMS } from './orb.js?v=8';
+import { RADIUS, MOODS, FORMS } from './orb.js?v=9';
 
 export const REACH = 0.55;          // metres: a hand closer than this is felt
 const PALM_RANGE = 0.30;            // an upturned palm this close invites the orb to settle on it

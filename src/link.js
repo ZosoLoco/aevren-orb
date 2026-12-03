@@ -176,6 +176,7 @@ export function createLink(on = {}) {
       case 'approval_required': L.pending.push(m); emit('ask', m); break;
       case 'approval_resolved': L.pending = L.pending.filter((p) => p.approval_id !== m.approval_id); emit('answered', m); break;
       case 'approval_error': emit('note', String(m.error || 'That approval was not accepted.')); break;
+      case 'headset_window': case 'headset_sculpt': case 'headset_globe': case 'headset_weather': emit('headset', m); break;   // builds 9 and 10: Aevren's windows, sculptures, globe and weather (display only)
       default: break;
     }
   }

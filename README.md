@@ -2,6 +2,23 @@
 
 Aevren as a ferrofluid orb in mixed reality. A static WebXR page: open it in the Quest browser and enter mixed reality.
 
+Build 9: windows and goo sculptures. Aevren puts things in front of you on sheets of gel and builds shapes out of its
+own body.
+
+- Windows (`src/windows.js`): goo sheets drawn on canvas, of five kinds: text, list, image, status and video. They open
+  in front of you, beside the orb or on a screen, at most 4 at once. Grab the top edge to move one; its gel buttons
+  close it, scroll it and play or pause a video. Closing gathers the sheet into a drop that flies home into the orb.
+- Sculptures (`src/sculpt.js`, `vendor/MarchingCubes.js`): a recipe of primitives (shape, at, size, rot, blend, cut)
+  meshed once and grown out of a drop of the orb, at most 3 at once. The flat page's sculpt button cycles three demos:
+  a mushroom, a jerboa and a mug.
+- Camera test (`src/eyes.js`): asks for the headset's camera, counts frames for about 8 seconds, stops every track and
+  reports in a window. No frame is drawn or kept. Hold CAMERA on the LIFE page, or use the flat page's button.
+- The LIFE page loses MARK (marking a screen by hand tracked badly). Add the TVs in the headset's Space Setup as Screen
+  furniture instead, and windows can park on them.
+- From Aevren (`src/link.js`): `headset_window` and `headset_sculpt` messages on its chat socket open windows and
+  sculptures, only when the page is served by Aevren to a paired browser.
+- Video windows play only clips Aevren itself serves; YouTube can't draw inside WebXR.
+
 Build 8: the palm-press menu. The wrist bracer sank into the arm and lost the wrist too often, so the buttons now come
 when you call them and wait in the air in front of you.
 
@@ -136,6 +153,6 @@ Build 4: the orb roams the room, knows the furniture and the screens, and real h
 
 On a desktop the page is a preview: the pointer is a fingertip, and the buttons switch state and mood.
 
-Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/menu.js` (the palm-press menu and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/sound.js` (sounds), `src/quest.js` (the headset as a place in Aevren's colony), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
+Layout: `src/orb.js` (the body and its shader), `src/behaviour.js` (what it does, no headset calls), `src/hive.js` (units and creatures), `src/life.js` (where the creatures go and what they do), `src/glass.js` (light and goo on the glass), `src/goo.js` (the fluid outside the body), `src/soft.js` (gel buttons and panels), `src/menu.js` (the palm-press menu and its page registry), `src/wrist-pages.js` (its pages), `src/lights.js` (the room's lights, read-only), `src/ground.js` (shadow and glow under it), `src/cards.js` (captions), `src/windows.js` (windows), `src/sculpt.js` (sculptures), `src/eyes.js` (the camera test), `src/sound.js` (sounds), `src/quest.js` (the headset as a place in Aevren's colony), `src/link.js` (the link to Aevren), `main.js` (renderer, session, hands, wiring), `orb.css` (the flat page).
 
 Not yet: Aevren steering the orb's shape and travel itself, the device map (blink each light, point at it), immersive YouTube (handing a video to the headset's YouTube app). `AEVREN_HIVE.onMove` reports every move of a creature.

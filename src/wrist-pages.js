@@ -1,10 +1,10 @@
 // The menu's own pages (build 8: the palm-press menu; build 7 wore them on the wrist), made only through its page
 // registry (W.addPage), the way a later build adds its pages: ORB (the controls and the watch face), READ (the whole
 // last exchange), ASK (a question from Aevren, which takes over until it is answered), HOME (Aevren's room scenes),
-// LIFE (the colony in the room) and LAMPS (each allow-listed light on or off).
+// LIFE (the colony in the room, the screens the headset knows and the camera test) and LAMPS (each allow-listed light on or off).
 // Everything that reaches the room goes through link.js, which allows only Aevren's existing routes.
 import * as THREE from '../vendor/three.module.js';
-import { MOODS } from './orb.js?v=8';
+import { MOODS } from './orb.js?v=9';
 
 const _c = new THREE.Color();
 const INK = '#d8fff0', DIM = 'rgba(190, 225, 210, 0.72)', GREEN = '#7dffb0', AMBER = '#ffcf8a';
@@ -54,7 +54,7 @@ const grid = (zone, cols, rows, r) => {                             // centres o
   return out;
 };
 
-// ctx: { link, caption, lights, orb, actions: { talk, pool, shape, come }, answer(approve) }
+// ctx: { link, caption, lights, orb, hive, room, actions: { talk, pool, shape, come, camera (build 9: the camera test, a promise of its result) }, answer(approve) }
 export function installPages(W, ctx) {
   const { link, caption, lights } = ctx;
   const linked = () => link.available && link.connected;
@@ -198,40 +198,49 @@ export function installPages(W, ctx) {
     },
   });
 
-  // ------------------------------------------------ LIFE (build 7): the colony in the room. MARK teaches it a real screen the
-  // room setup does not know (pinch one corner, then the opposite one); STOP gives up on that.
+  // ------------------------------------------------ LIFE (build 7; build 9): the colony in the room and the screens the headset
+  // knows. Build 9: screens come only from the headset's own Space Setup. Marking one by pinching its corners tracked
+  // badly (owner, 2026-12-02), so MARK and STOP are gone from the page (hive.startMarkScreen stays, unused).
+  // CAMERA runs the headset camera test (src/eyes.js, through ctx.actions.camera): held, so a graze never opens it.
   const hive = ctx.hive;
-  let lifeNote = '';
+  let camNote = '', camBusy = false;
   const lifeCounts = () => {
     const bugs = hive ? hive.bugs : []; let inside = 0, held = 0;
     for (const b of bugs) { if (b.where === 'within') inside++; else if (b.where === 'carried') held++; }
     return { all: bugs.length, inside, held };
   };
+  const screensKnown = () => (ctx.room && Array.isArray(ctx.room.screens) ? ctx.room.screens : []);
+  const screenName = (sc, i) => (sc.label && sc.label !== 'screen' ? words(sc.label) : `Screen ${i + 1}`);
   W.addPage({
     id: 'life', tab: 'LIFE', order: 4,
-    buttons: [{ id: 'mark', label: 'MARK', small: 'SCREEN', u: W.u(0.1325), v: 0.0168, radius: 0.0105 },
-              { id: 'stop', label: 'STOP', u: W.u(0.1325), v: -0.0168, radius: 0.0105 }],
+    buttons: [{ id: 'camera', label: 'CAMERA', small: 'TEST', u: W.u(0.1325), v: 0, radius: 0.0125, hold: 0.5 }],
     press(id) {
-      if (!hive) return;
-      if (id === 'mark' && !hive.marking) {
-        lifeNote = ''; W.redraw('life');
-        hive.startMarkScreen().then((sc) => { lifeNote = sc ? 'Screen marked. The bugs know it now.' : 'Not marked.'; caption.say('note', lifeNote, 4); W.redraw('life'); });
-      } else if (id === 'stop' && hive.marking) hive.cancelMarkScreen();
+      if (id !== 'camera' || camBusy) return;
+      const test = ctx.actions && ctx.actions.camera;
+      if (!test) { camNote = 'The camera test is not here.'; W.redraw('life'); return; }
+      camBusy = true; camNote = 'Testing the headset camera…'; W.redraw('life');
+      Promise.resolve().then(test).then((r) => { camNote = r && r.summary ? r.summary : 'Camera test done.'; }, () => { camNote = 'The camera test failed.'; })
+        .then(() => { camBusy = false; W.redraw('life'); });
     },
     update(dt, page) {
-      const P = W.panel('life'), marking = !!(hive && hive.marking); P.enable('mark', !!hive && !marking); P.enable('stop', marking);
-      const c = lifeCounts(), key = `${marking ? hive.marking.note : ''}|${c.all}|${c.inside}|${c.held}|${lifeNote}|${ctx.room ? ctx.room.screens.length : 0}`;
+      W.panel('life').enable('camera', !camBusy);
+      const c = lifeCounts(), sc = screensKnown();
+      const key = `${c.all}|${c.inside}|${c.held}|${sc.map((s) => `${s.label}:${s.w.toFixed(2)}x${s.h.toFixed(2)}`).join(',')}|${camNote}`;
       if (page.key !== key) { page.key = key; page.dirty = true; }
     },
     face(g, v) {
       const z = { u0: W.u(W.view.ringRight ? 0.108 : 0.02), u1: W.u(W.view.ringRight ? 0.02 : 0.108) };
-      const x = v.x(Math.min(z.u0, z.u1)), w = v.px(Math.abs(z.u1 - z.u0)), c = lifeCounts();
+      const x = v.x(Math.min(z.u0, z.u1)), w = v.px(Math.abs(z.u1 - z.u0)), c = lifeCounts(), sc = screensKnown();
       const lines = [{ text: 'Life', size: v.px(0.0085), weight: 650, gap: 2 },
-        { text: `${c.all - c.inside} in the room · ${c.inside} in screens` + (c.held ? ` · ${c.held} in your hand` : ''), size: v.px(0.0042), colour: DIM, gap: 4 },
-        { text: `Screens it knows: ${ctx.room ? ctx.room.screens.length : 0}`, size: v.px(0.0042), colour: DIM, gap: 6 }];
-      const note = hive && hive.marking ? hive.marking.note : lifeNote;
-      if (note) lines.push({ text: note, size: v.px(0.0044), colour: INK, gap: 4 });
-      lines.push({ text: 'Pinch a screen and pull to pluck one out.', size: v.px(0.0038), colour: DIM });
+        { text: `${c.all - c.inside} in the room · ${c.inside} in screens` + (c.held ? ` · ${c.held} in your hand` : ''), size: v.px(0.0042), colour: DIM, gap: 5 }];
+      if (sc.length) {
+        lines.push({ text: `Screens the headset knows: ${sc.length}`, size: v.px(0.0042), colour: INK, gap: 2 });
+        sc.slice(0, 3).forEach((s, i) => lines.push({ text: `${screenName(s, i)} · ${s.w.toFixed(2)} × ${s.h.toFixed(2)} m`, size: v.px(0.0038), colour: DIM, gap: 1 }));
+        if (sc.length > 3) lines.push({ text: `and ${sc.length - 3} more`, size: v.px(0.0038), colour: DIM, gap: 1 });
+        lines[lines.length - 1].gap = 5;
+      } else lines.push({ text: 'No screens yet. Add your TVs and monitors as Screen in the headset\'s Space Setup', size: v.px(0.0042), colour: AMBER, gap: 5 });
+      if (camNote) lines.push({ text: `Camera: ${camNote}`, size: v.px(0.0040), colour: INK, gap: 4 });
+      if (sc.length) lines.push({ text: 'Pinch a screen and pull to pluck one out.', size: v.px(0.0038), colour: DIM });
       column(g, lines, x, v.y(0.0315), w, v.y(-0.034));
     },
   });
